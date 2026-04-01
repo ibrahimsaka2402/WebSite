@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WeAchive — Dashboard</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- ── NAVIGATION ─────────────────────────────────────────── -->
+  <nav>
+    <a class="logo" href="index.html">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="5"/>
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+          <circle cx="12" cy="12" r="2" fill="white" stroke="none"/>
+        </svg>
+      </div>
+      <span class="logo-name">WeAchive</span>
+    </a>
+    <div class="nav-links">
+      <a class="nav-btn" href="#">Social</a>
+      <a class="nav-btn" href="#">Progress</a>
+      <a class="nav-btn" href="#">Messages</a>
+      <a class="nav-btn active" href="index.html">← Log Out</a>
+    </div>
+  </nav>
+
+  <!-- ── DASHBOARD BODY ──────────────────────────────────────── -->
+  <div class="dash-body">
+
+    <!-- ── COL 1: Habits + Challenge ── -->
+    <div class="panel">
+      <div class="panel-section">
+        <div class="panel-title">Habits</div>
+        <div class="habits-list">
+          <div class="habit-item">
+            <div class="habit-dot"></div>
+            <span class="habit-label">Morning meditation</span>
+            <span class="habit-streak">🔥 7d</span>
+          </div>
+          <div class="habit-item">
+            <div class="habit-dot"></div>
+            <span class="habit-label">Read 20 minutes</span>
+            <span class="habit-streak">🔥 3d</span>
+          </div>
+          <div class="habit-item">
+            <div class="habit-dot blue"></div>
+            <span class="habit-label">Exercise</span>
+            <span class="habit-streak blue">🔥 12d</span>
+          </div>
+          <div class="habit-item">
+            <div class="habit-dot blue"></div>
+            <span class="habit-label">Drink 2L water</span>
+            <span class="habit-streak blue">🔥 5d</span>
+          </div>
+          <div class="habit-item">
+            <div class="habit-dot"></div>
+            <span class="habit-label">Journal entry</span>
+            <span class="habit-streak">🔥 2d</span>
+          </div>
+        </div>
+        <div class="progress-bar-wrap" style="margin-top:16px;">
+          <div class="progress-bar-label"><span>Weekly completion</span><span>4/5</span></div>
+          <div class="progress-bar-track">
+            <div class="progress-bar-fill" style="width:80%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="panel-title">Challenge</div>
+        <div class="challenge-card">
+          <div class="challenge-name">30-Day Focus Sprint</div>
+          <div class="challenge-desc">Complete 30 minutes of deep work every day for 30 days without distractions.</div>
+          <div class="challenge-badge">Day 14 / 30 — Keep going! 💪</div>
+          <div class="progress-bar-wrap" style="margin-top:10px;">
+            <div class="progress-bar-track">
+              <div class="progress-bar-fill" style="width:47%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── COL 2: Goals ── -->
+    <div class="panel goals-col">
+      <div class="panel-section">
+        <div class="panel-title">Goals / Week</div>
+        <div style="font-size:12.5px; color:var(--text-muted); line-height:1.75;">
+          • Launch landing page draft<br>
+          • 3 gym sessions<br>
+          • Finish chapter 5 of book<br>
+          • Connect with mentor
+        </div>
+        <div class="progress-bar-wrap" style="margin-top:12px;">
+          <div class="progress-bar-label"><span>Progress</span><span>2/4</span></div>
+          <div class="progress-bar-track">
+            <div class="progress-bar-fill blue" style="width:50%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="panel-title">Goals / Month</div>
+        <div style="font-size:12.5px; color:var(--text-muted); line-height:1.75;">
+          • Complete online course<br>
+          • Save $300<br>
+          • Run 50km total<br>
+          • Redesign portfolio
+        </div>
+        <div class="progress-bar-wrap" style="margin-top:12px;">
+          <div class="progress-bar-label"><span>Progress</span><span>1/4</span></div>
+          <div class="progress-bar-track">
+            <div class="progress-bar-fill" style="width:25%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="panel-title">Goals / Year</div>
+        <div style="font-size:12.5px; color:var(--text-muted); line-height:1.75;">
+          • Build SaaS MVP<br>
+          • Read 24 books<br>
+          • Travel to 2 new countries<br>
+          • Get a promotion
+        </div>
+        <div class="progress-bar-wrap" style="margin-top:12px;">
+          <div class="progress-bar-label"><span>Progress</span><span>0/4</span></div>
+          <div class="progress-bar-track">
+            <div class="progress-bar-fill blue" style="width:8%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── COL 3: Daily ToDo + Calendar ── -->
+    <div class="right-col">
+
+      <!-- Daily ToDo -->
+      <div class="daily-todo">
+        <div class="todo-title">Daily ToDo</div>
+        <div class="todo-list" id="todoList">
+          <div class="todo-item" onclick="toggleTodo(this)">
+            <div class="todo-checkbox done"></div>
+            <span class="todo-label done">Morning run — 5km</span>
+          </div>
+          <div class="todo-item" onclick="toggleTodo(this)">
+            <div class="todo-checkbox done"></div>
+            <span class="todo-label done">Team standup call</span>
+          </div>
+          <div class="todo-item" onclick="toggleTodo(this)">
+            <div class="todo-checkbox"></div>
+            <span class="todo-label">Review weekly goals</span>
+          </div>
+          <div class="todo-item" onclick="toggleTodo(this)">
+            <div class="todo-checkbox"></div>
+            <span class="todo-label">Read 20 pages</span>
+          </div>
+          <div class="todo-item" onclick="toggleTodo(this)">
+            <div class="todo-checkbox"></div>
+            <span class="todo-label">Journal — evening reflection</span>
+          </div>
+        </div>
+        <div class="todo-add">
+          <input
+            class="todo-input"
+            id="todoInput"
+            type="text"
+            placeholder="Add a new task..."
+          />
+          <button class="todo-add-btn" onclick="addTodo()">+ Add</button>
+        </div>
+      </div>
+
+      <!-- Calendar -->
+      <div class="calendar-box">
+        <div class="cal-header">
+          <span class="cal-month-label" id="calMonthLabel">Month</span>
+          <div class="cal-nav">
+            <button class="cal-nav-btn" onclick="changeMonth(-1)">&#8249;</button>
+            <button class="cal-nav-btn" onclick="changeMonth(1)">&#8250;</button>
+          </div>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="main.js"></script>
+</body>
+</html>
