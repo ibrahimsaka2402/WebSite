@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WeAchieve – Contact Us</title>
+<link rel="stylesheet" href="style.css">
+<style>
+body { display: flex; flex-direction: column; min-height: 100vh; }
+.contact-wrap { flex: 1; max-width: 700px; margin: 0 auto; padding: 4rem 2rem; width: 100%; }
+.contact-wrap h1 { font-family: var(--font); font-size: 2.5rem; font-weight: 800; text-align: center; margin-bottom: .5rem; }
+.contact-wrap > p { text-align: center; color: var(--text-muted); margin-bottom: 3rem; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-bottom: 1.25rem; }
+.form-group { display: flex; flex-direction: column; }
+.form-group input, .form-group textarea { border: none; border-bottom: 1.5px solid var(--border); border-radius: 0; padding: .5rem 0; background: transparent; font-size: .9rem; }
+.form-group input:focus, .form-group textarea:focus { border-bottom-color: var(--text); }
+.form-group input::placeholder, .form-group textarea::placeholder { color: var(--text-light); }
+.subject-label { font-family: var(--font); font-size: .875rem; font-weight: 600; margin: 1.5rem 0 .75rem; }
+.radio-group { display: flex; gap: 2rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+.radio-item { display: flex; align-items: center; gap: .5rem; cursor: pointer; font-size: .875rem; font-family: var(--font); }
+.radio-item input[type=radio] { accent-color: var(--text); width: 16px; height: 16px; }
+.msg-label { font-size: .8rem; color: var(--text-muted); margin-bottom: .4rem; font-family: var(--font); }
+.form-actions { display: flex; justify-content: flex-end; margin-top: 2rem; }
+.send-btn { padding: .9rem 3rem; background: var(--text); color: #fff; border: none; border-radius: 10px; font-family: var(--font); font-size: .95rem; font-weight: 600; cursor: pointer; transition: all .2s; }
+.send-btn:hover { background: #333; transform: translateY(-2px); box-shadow: var(--shadow); }
+.success-msg { display: none; background: var(--accent-light); color: var(--accent-dark); border-radius: 8px; padding: 1rem 1.5rem; text-align: center; font-weight: 600; font-family: var(--font); margin-top: 1rem; }
+</style>
+</head>
+<body>
+<nav class="nav">
+  <a href="index.html" class="nav-brand">
+    <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+    WeAchieve
+  </a>
+  <div class="nav-links">
+    <a href="learnmore.html">Learn More</a>
+    <a href="contact.html" class="btn btn-dark">Contact Us</a>
+  </div>
+</nav>
+
+<div class="contact-wrap">
+  <h1>Contact Us</h1>
+  <p>Any question or remarks? Just write us a message!</p>
+
+  <div class="form-row">
+    <div class="form-group"><input type="text" placeholder="First Name"></div>
+    <div class="form-group"><input type="text" placeholder="Last Name"></div>
+  </div>
+  <div class="form-row">
+    <div class="form-group"><input type="email" placeholder="Email"></div>
+    <div class="form-group"><input type="tel" placeholder="Phone Number"></div>
+  </div>
+
+  <div class="subject-label">Select Subject?</div>
+  <div class="radio-group">
+    <label class="radio-item"><input type="radio" name="subject" value="coach" checked> Become a coach</label>
+    <label class="radio-item"><input type="radio" name="subject" value="inquiry"> General Inquiry</label>
+    <label class="radio-item"><input type="radio" name="subject" value="career"> Career</label>
+    <label class="radio-item"><input type="radio" name="subject" value="services"> Services</label>
+  </div>
+
+  <div class="msg-label">Message</div>
+  <textarea placeholder="Write your message.." rows="4" style="border:none;border-bottom:1.5px solid var(--border);border-radius:0;width:100%;padding:.5rem 0;font-size:.9rem;background:transparent;outline:none;resize:none;font-family:var(--font-body);"></textarea>
+
+  <div class="form-actions">
+    <button class="send-btn" onclick="sendMessage()">Send Message</button>
+  </div>
+  <div class="success-msg" id="successMsg">✓ Message sent! We'll get back to you soon.</div>
+</div>
+
+<script>
+function sendMessage() {
+  const msg = document.getElementById('successMsg');
+  msg.style.display = 'block';
+  setTimeout(() => msg.style.display = 'none', 4000);
+}
+</script>
+</body>
+</html>
