@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WeAchieve – Coach Profile</title>
+<link rel="stylesheet" href="style.css">
+<style>
+body{background:var(--surface);}
+.page-layout{display:grid;grid-template-columns:260px 1fr;gap:1.25rem;padding:1.25rem;max-width:1300px;margin:0 auto;}
+.sidebar{display:flex;flex-direction:column;gap:1rem;}
+.profile-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.5rem;text-align:center;}
+.coach-avatar{width:88px;height:88px;border-radius:50%;background:linear-gradient(135deg,#1e3a5f,#374151);margin:0 auto .75rem;display:flex;align-items:center;justify-content:center;font-size:2.2rem;border:3px solid var(--border);}
+.coach-name{display:flex;align-items:center;justify-content:center;gap:.4rem;font-family:var(--font);font-size:1.2rem;font-weight:700;margin-bottom:.75rem;}
+.exp-section{text-align:left;margin-top:.75rem;}
+.exp-label{font-size:.73rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;font-family:var(--font);display:flex;align-items:center;justify-content:space-between;}
+.exp-item{font-size:.85rem;color:var(--text-muted);padding:.2rem 0;}
+.exp-input{display:none;margin-top:.4rem;}
+.exp-input.show{display:block;}
+.notes-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.1rem;}
+.notes-card h4{font-family:var(--font);font-size:.85rem;font-weight:700;margin-bottom:.5rem;display:flex;justify-content:space-between;align-items:center;}
+.notes-txt{font-size:.78rem;color:var(--text-muted);line-height:1.6;font-style:italic;}
+.main-content{display:flex;flex-direction:column;gap:1.1rem;}
+.section-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.4rem;}
+.sec-title{font-family:var(--font);font-size:1rem;font-weight:700;margin-bottom:.9rem;display:flex;align-items:center;justify-content:space-between;}
+.todo-table,.achievers-table{width:100%;border-collapse:collapse;}
+.todo-table th,.achievers-table th{text-align:left;font-size:.7rem;font-weight:700;color:var(--text-muted);padding:.35rem .45rem;border-bottom:1px solid var(--border);font-family:var(--font);text-transform:uppercase;letter-spacing:.04em;}
+.todo-table td,.achievers-table td{padding:.55rem .45rem;font-size:.85rem;border-bottom:1px solid #f3f4f6;vertical-align:middle;}
+.todo-table tr:last-child td,.achievers-table tr:last-child td{border-bottom:none;}
+.todo-table tr.done td .task-name{text-decoration:line-through;color:var(--text-light);}
+.action-btn{background:none;border:none;cursor:pointer;padding:.2rem .35rem;border-radius:5px;font-size:.8rem;transition:background .15s;}
+.action-btn:hover{background:var(--surface2);}
+.ach-avatar{width:36px;height:36px;border-radius:50%;background:#e5e7eb;display:inline-flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0;}
+.ach-name-link{font-weight:600;cursor:pointer;color:var(--text);text-decoration:none;font-family:var(--font);}
+.ach-name-link:hover{color:var(--blue);text-decoration:underline;}
+.note-cell{font-size:.78rem;color:var(--text-muted);line-height:1.4;}
+.note-history-btn{background:none;border:none;cursor:pointer;font-size:.9rem;color:var(--text-muted);padding:0 .2rem;transition:transform .2s;}
+.note-history-btn.open{transform:rotate(180deg);}
+.note-history-panel{display:none;background:var(--surface);border-radius:8px;padding:.65rem;margin-top:.4rem;font-size:.75rem;}
+.note-history-panel.show{display:block;}
+.note-month{font-weight:700;font-family:var(--font);margin-bottom:.2rem;color:var(--text-muted);}
+.note-edit-area{width:100%;font-size:.8rem;min-height:50px;margin-top:.4rem;}
+/* Progress tab */
+.progress-tab{display:none;}
+.progress-tab.active{display:block;}
+.achievers-scroll{display:flex;gap:1rem;overflow-x:auto;padding-bottom:.5rem;}
+.achiever-mini-card{min-width:200px;background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:1rem;text-align:center;flex-shrink:0;}
+.achiever-mini-card .dot{margin-right:.3rem;}
+</style>
+</head>
+<body>
+<nav class="nav">
+  <a href="index.html" class="nav-brand"><svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>WeAchieve</a>
+  <div class="nav-links">
+    <a href="community.html">Community</a>
+    <a href="messages.html">Messages</a>
+    <span style="cursor:pointer;font-size:.875rem;color:var(--text-muted);font-family:var(--font);" onclick="toggleProgressTab()">Progresses</span>
+    <a href="settings.html">Settings</a>
+  </div>
+</nav>
+
+<!-- PROGRESSES TAB (horizontal scroll of achievers) -->
+<div class="progress-tab" id="progressTab">
+  <div style="background:#fff;border-bottom:1px solid var(--border);padding:1rem 1.5rem;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.75rem;">
+      <span style="font-family:var(--font);font-weight:700;">Achievers Progress Overview</span>
+      <button class="action-btn" onclick="toggleProgressTab()" style="font-size:.85rem;">✕ Close</button>
+    </div>
+    <div class="achievers-scroll" id="achieversScroll"></div>
+  </div>
+</div>
+
+<div class="page-layout">
+  <div class="sidebar">
+    <div class="profile-card">
+      <div class="coach-avatar">👨‍🏫</div>
+      <div class="coach-name"><span class="dot dot-red"></span><span id="coachName">Jack</span></div>
+      <div class="exp-section">
+        <div class="exp-label">Expertise <button class="action-btn" onclick="toggleExpEdit()" style="font-size:.8rem;">✏️</button></div>
+        <div id="expItems">
+          <div class="exp-item">Math Professor at UTC</div>
+          <div class="exp-item">Cat lovers</div>
+        </div>
+        <div class="exp-input" id="expEdit">
+          <textarea id="expTextarea" style="width:100%;font-size:.82rem;min-height:60px;" placeholder="Enter expertise (one per line)">Math Professor at UTC&#10;Cat lovers</textarea>
+          <div style="display:flex;gap:.4rem;margin-top:.4rem;">
+            <button class="btn btn-dark btn-xs" onclick="saveExp()">Save</button>
+            <button class="btn btn-outline btn-xs" onclick="cancelExp()">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="notes-card">
+      <h4>Notes <button class="action-btn" onclick="toggleCoachNote()" style="font-size:.8rem;">✏️</button></h4>
+      <div class="notes-txt" id="coachNoteText">"There are only two days in the year that nothing can be done. One is called Yesterday, and the other is called Tomorrow."</div>
+      <textarea class="note-edit-area" id="coachNoteEdit" style="display:none;" placeholder="Write your personal note..."></textarea>
+      <div id="coachNoteSaveRow" style="display:none;margin-top:.4rem;">
+        <button class="btn btn-dark btn-xs" onclick="saveCoachNote()">Save</button>
+        <button class="btn btn-outline btn-xs" onclick="cancelCoachNote()" style="margin-left:.4rem;">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="main-content">
+    <!-- TODO -->
+    <div class="section-card">
+      <div class="sec-title">TO-DO List <button class="add-btn" onclick="openTodoModal()">＋ Add Task</button></div>
+      <table class="todo-table">
+        <thead><tr><th>Task</th><th>Time</th><th>Priority</th><th></th></tr></thead>
+        <tbody id="todoBody"></tbody>
+      </table>
+    </div>
+
+    <!-- ACHIEVERS -->
+    <div class="section-card">
+      <div class="sec-title">Your Achievers</div>
+      <table class="achievers-table">
+        <thead><tr><th>Profile</th><th>Status</th><th>Points</th><th>Notes <small style="font-weight:400;">(Monthly)</small></th></tr></thead>
+        <tbody id="achieversBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- TODO MODAL -->
+<div class="modal-overlay" id="todoModal" onclick="if(event.target===this)closeTodoModal()">
+  <div class="modal">
+    <h3 id="todoModalTitle">Add Task</h3>
+    <div class="form-group"><label>Task Name *</label><input type="text" id="tm-name" placeholder="Task name..."></div>
+    <div class="form-group"><label>Time</label><input type="time" id="tm-time"></div>
+    <div class="form-group"><label>Priority</label>
+      <select id="tm-priority">
+        <option value="high">High</option>
+        <option value="medium">Medium</option>
+        <option value="low" selected>Low</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline btn-sm" onclick="closeTodoModal()">Cancel</button>
+      <button class="btn btn-dark btn-sm" onclick="saveTodo()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ACHIEVER PROFILE MODAL (view only progress) -->
+<div class="modal-overlay" id="achModal" onclick="if(event.target===this)closeAchModal()">
+  <div class="modal" style="width:600px;">
+    <h3 id="achModalName">Achiever Progress</h3>
+    <div id="achModalContent"></div>
+    <div class="modal-actions"><button class="btn btn-dark btn-sm" onclick="closeAchModal()">Close</button></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+let tasks=[
+  {id:1,name:"Helena's monthly progress check",time:'20:00',priority:'high',done:false},
+  {id:2,name:"New 2 Achievers' profile determination",time:'08:00',priority:'medium',done:false},
+  {id:3,name:"Alice's weekly check",time:'11:00',priority:'high',done:false},
+];
+let achievers=[
+  {id:1,name:'Helena',avatar:'👩',online:true,pts:15860,
+   notes:{'April 2026':'High motivation, lack discipline, daily check!','March 2026':'Good progress on reading habit.'}},
+  {id:2,name:'Erena',avatar:'👧',online:false,pts:2850,
+   notes:{'April 2026':'Preparing for uni entry exam. Habit for healthy life!'}},
+  {id:3,name:'Micheal',avatar:'👨',online:false,pts:25000,
+   notes:{'April 2026':'Last year uni student, check if everything goes well for grad project!','March 2026':'Grad project milestone reached.'}},
+];
+let editingTaskId=null;
+let nextId=20;
+const MONTHS_LIST=['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+function getCurrentMonth(){
+  const d=new Date();
+  return MONTHS_LIST[d.getMonth()]+' '+d.getFullYear();
+}
+
+function renderTodos(){
+  // FETCH WIRING:
+  // async function loadTodos() {
+  //   try { const data = await apiCall('GET', '/todos'); tasks = data.todos; renderTodos(); } catch(e){}
+  // }
+  const tb=document.getElementById('todoBody');
+  tb.innerHTML=tasks.map(t=>`
+    <tr class="${t.done?'done':''}">
+      <td><label style="display:flex;align-items:center;gap:.5rem;cursor:pointer;">
+        <input type="checkbox" ${t.done?'checked':''} onchange="toggleTask(${t.id})" style="accent-color:var(--accent);width:14px;height:14px;">
+        <span class="task-name">${t.name}</span>
+      </label></td>
+      <td style="color:var(--text-muted);font-size:.78rem;">${t.time||'—'}</td>
+      <td><span class="badge badge-${t.priority}">${t.priority[0].toUpperCase()+t.priority.slice(1)}</span></td>
+      <td><div style="display:flex;gap:.15rem;">
+        <button class="action-btn" onclick="editTask(${t.id})">✏️</button>
+        <button class="action-btn" onclick="deleteTask(${t.id})">🗑️</button>
+      </div></td>
+    </tr>`).join('');
+}
+function toggleTask(id){const t=tasks.find(x=>x.id===id);if(t)t.done=!t.done;renderTodos();}
+function deleteTask(id){tasks=tasks.filter(x=>x.id!==id);renderTodos();}
+function editTask(id){
+  editingTaskId=id;
+  const t=tasks.find(x=>x.id===id);
+  if(!t)return;
+  document.getElementById('todoModalTitle').textContent='Edit Task';
+  document.getElementById('tm-name').value=t.name;
+  document.getElementById('tm-time').value=t.time||'';
+  document.getElementById('tm-priority').value=t.priority;
+  document.getElementById('todoModal').classList.add('open');
+}
+function openTodoModal(){
+  editingTaskId=null;
+  document.getElementById('todoModalTitle').textContent='Add Task';
+  document.getElementById('tm-name').value='';
+  document.getElementById('tm-time').value='';
+  document.getElementById('tm-priority').value='low';
+  document.getElementById('todoModal').classList.add('open');
+  setTimeout(()=>document.getElementById('tm-name').focus(),80);
+}
+function closeTodoModal(){document.getElementById('todoModal').classList.remove('open');}
+function saveTodo(){
+  const name=document.getElementById('tm-name').value.trim();
+  if(!name){showToast('Task name required','error');return;}
+  const time=document.getElementById('tm-time').value;
+  const priority=document.getElementById('tm-priority').value;
+  if(editingTaskId){
+    const t=tasks.find(x=>x.id===editingTaskId);
+    if(t){t.name=name;t.time=time;t.priority=priority;}
+    // FETCH WIRING:
+    // try { await apiCall('PUT', `/todos/${editingTaskId}`, {name, time, priority}); } catch(e){}
+  } else {
+    tasks.push({id:nextId++,name,time,priority,done:false});
+    // FETCH WIRING:
+    // try { const d = await apiCall('POST', '/todos', {name, time, priority}); tasks[tasks.length-1].id = d.id; } catch(e){}
+  }
+  renderTodos();closeTodoModal();
+}
+
+function renderAchievers(){
+  // FETCH WIRING:
+  // async function loadAchievers() {
+  //   try { const data = await apiCall('GET', '/coach/achievers'); achievers = data.achievers; renderAchievers(); } catch(e){}
+  // }
+  const sorted=[...achievers].sort((a,b)=>(b.online?1:0)-(a.online?1:0));
+  document.getElementById('achieversBody').innerHTML=sorted.map(a=>{
+    const curMonth=getCurrentMonth();
+    const curNote=a.notes[curMonth]||'';
+    const pastMonths=Object.keys(a.notes).filter(m=>m!==curMonth);
+    return `<tr>
+      <td><div style="display:flex;align-items:center;gap:.6rem;">
+        <div class="ach-avatar">${a.avatar}</div>
+        <span class="ach-name-link" onclick="viewAchieverProgress(${a.id})">${a.name}</span>
+      </div></td>
+      <td><span class="dot ${a.online?'dot-green':'dot-red'}"></span></td>
+      <td style="font-family:var(--font);font-size:.85rem;font-weight:600;">${a.pts.toLocaleString()} pts</td>
+      <td style="min-width:220px;">
+        <div style="display:flex;align-items:flex-start;gap:.3rem;">
+          <div style="flex:1;">
+            <div style="font-size:.75rem;font-weight:700;color:var(--text-muted);font-family:var(--font);margin-bottom:.2rem;">${curMonth}</div>
+            <div class="note-cell" id="noteText_${a.id}">${curNote||'<em>No note yet</em>'}</div>
+            <div style="display:none;margin-top:.35rem;" id="noteEditRow_${a.id}">
+              <textarea id="noteTA_${a.id}" style="width:100%;font-size:.78rem;min-height:50px;border-radius:6px;border:1.5px solid var(--border);padding:.4rem;font-family:var(--font-body);">${curNote}</textarea>
+              <div style="display:flex;gap:.35rem;margin-top:.3rem;">
+                <button class="btn btn-dark btn-xs" onclick="saveAchNote(${a.id})">Save</button>
+                <button class="btn btn-outline btn-xs" onclick="cancelAchNote(${a.id})">Cancel</button>
+              </div>
+            </div>
+          </div>
+          <button class="action-btn" onclick="editAchNote(${a.id})" title="Edit note">✏️</button>
+          ${pastMonths.length?`<button class="note-history-btn" id="histBtn_${a.id}" onclick="toggleHistory(${a.id})" title="Past notes">▼</button>`:''}
+        </div>
+        ${pastMonths.length?`<div class="note-history-panel" id="histPanel_${a.id}">
+          ${pastMonths.map(m=>`<div class="note-month">${m}</div><div style="font-size:.75rem;color:var(--text-muted);">${a.notes[m]}</div>`).join('<hr style="margin:.4rem 0;border:none;border-top:1px solid var(--border);">')}
+        </div>`:''}
+      </td>
+    </tr>`;
+  }).join('');
+}
+function editAchNote(id){
+  document.getElementById('noteText_'+id).style.display='none';
+  document.getElementById('noteEditRow_'+id).style.display='block';
+  document.getElementById('noteTA_'+id).focus();
+}
+function cancelAchNote(id){
+  document.getElementById('noteText_'+id).style.display='block';
+  document.getElementById('noteEditRow_'+id).style.display='none';
+}
+function saveAchNote(id){
+  const val=document.getElementById('noteTA_'+id).value.trim();
+  const a=achievers.find(x=>x.id===id);
+  if(a){a.notes[getCurrentMonth()]=val;} // TODO: POST /api/coach/achiever-note
+  cancelAchNote(id);
+  renderAchievers();showToast('Note saved ✅');
+}
+function toggleHistory(id){
+  const panel=document.getElementById('histPanel_'+id);
+  const btn=document.getElementById('histBtn_'+id);
+  if(panel){panel.classList.toggle('show');btn&&btn.classList.toggle('open');}
+}
+function viewAchieverProgress(id){
+  const a=achievers.find(x=>x.id===id);if(!a)return;
+  // Store achiever data and redirect to progress page in view-only mode
+  // TODO: In real app, GET /api/users//progress
+  sessionStorage.setItem('wa_view_achiever', JSON.stringify(a));
+  window.location.href='progress.html?viewOnly=1&achieverId='+id;
+}
+function closeAchModal(){document.getElementById('achModal').classList.remove('open');}
+
+// ── Expertise edit ──
+function toggleExpEdit(){
+  document.getElementById('expItems').style.display='none';
+  document.getElementById('expEdit').classList.add('show');
+  document.getElementById('expTextarea').focus();
+}
+function saveExp(){
+  const lines=document.getElementById('expTextarea').value.split('\n').filter(l=>l.trim());
+  document.getElementById('expItems').innerHTML=lines.map(l=>`<div class="exp-item">${l}</div>`).join('');
+  document.getElementById('expItems').style.display='block';
+  document.getElementById('expEdit').classList.remove('show');
+  // TODO: PATCH /api/users/expertise
+  showToast('Expertise updated ✅');
+}
+function cancelExp(){
+  document.getElementById('expItems').style.display='block';
+  document.getElementById('expEdit').classList.remove('show');
+}
+
+// ── Coach note edit ──
+let coachNoteSaved='"There are only two days in the year that nothing can be done."';
+function toggleCoachNote(){
+  document.getElementById('coachNoteEdit').value=coachNoteSaved.replace(/^"|"$/g,'');
+  document.getElementById('coachNoteText').style.display='none';
+  document.getElementById('coachNoteEdit').style.display='block';
+  document.getElementById('coachNoteSaveRow').style.display='flex';
+}
+function saveCoachNote(){
+  const v=document.getElementById('coachNoteEdit').value.trim();
+  if(v)coachNoteSaved='"'+v+'"';
+  document.getElementById('coachNoteText').textContent=coachNoteSaved;
+  cancelCoachNote();
+  showToast('Note saved ✅');
+}
+function cancelCoachNote(){
+  document.getElementById('coachNoteText').style.display='block';
+  document.getElementById('coachNoteEdit').style.display='none';
+  document.getElementById('coachNoteSaveRow').style.display='none';
+}
+
+// ── Progress tab ──
+function toggleProgressTab(){
+  const tab=document.getElementById('progressTab');
+  const isOpen=tab.classList.contains('active');
+  tab.classList.toggle('active',!isOpen);
+  if(!isOpen) renderProgressScroll();
+}
+function renderProgressScroll(){
+  const sorted=[...achievers].sort((a,b)=>(b.online?1:0)-(a.online?1:0));
+  document.getElementById('achieversScroll').innerHTML=sorted.map(a=>`
+    <div class="achiever-mini-card">
+      <div style="font-size:1.8rem;margin-bottom:.4rem;">${a.avatar}</div>
+      <div style="font-family:var(--font);font-weight:700;margin-bottom:.2rem;">${a.name}</div>
+      <div><span class="dot ${a.online?'dot-green':'dot-red'}"></span> <span style="font-size:.75rem;color:var(--text-muted);">${a.online?'Online':'Offline'}</span></div>
+      <div style="font-size:.85rem;font-weight:600;color:var(--gold);margin:.4rem 0;">${a.pts.toLocaleString()} pts</div>
+      <button class="btn btn-outline btn-xs" onclick="viewAchieverProgress(${a.id})" style="margin-top:.3rem;">View Progress</button>
+    </div>`).join('');
+}
+
+renderTodos();renderAchievers();
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeTodoModal();closeAchModal();}});
+</script>
+</body>
+</html>

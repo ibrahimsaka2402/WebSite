@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WeAchieve – Progress</title>
+<link rel="stylesheet" href="style.css">
+<style>
+body{background:var(--surface);}
+.page-wrap{padding:1.25rem;max-width:1300px;margin:0 auto;}
+.top-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.1rem;margin-bottom:1.25rem;}
+.section-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.4rem;}
+.sec-title{font-family:var(--font);font-size:1rem;font-weight:700;margin-bottom:.9rem;display:flex;align-items:center;gap:.5rem;}
+.dropdown-btn{background:none;border:none;cursor:pointer;font-size:.9rem;color:var(--text-muted);transition:transform .25s;padding:0;}
+.dropdown-btn.open{transform:rotate(180deg);}
+.habit-selector{display:none;border:1px solid var(--border);border-radius:8px;padding:.5rem;margin-bottom:.75rem;max-height:150px;overflow-y:auto;}
+.habit-selector.show{display:block;}
+.habit-opt{padding:.4rem .6rem;font-size:.83rem;cursor:pointer;border-radius:5px;font-family:var(--font-body);transition:background .15s;}
+.habit-opt:hover{background:var(--surface2);}
+.habit-opt.selected{background:var(--accent-light);color:var(--accent-dark);font-weight:600;}
+.tracker-grid{display:flex;flex-direction:column;gap:2px;}
+.tracker-row{display:flex;align-items:center;gap:3px;}
+.t-label{width:12px;font-size:.6rem;font-weight:700;color:var(--text-muted);font-family:var(--font);flex-shrink:0;}
+.t-cell{width:13px;height:13px;border-radius:2px;background:var(--surface2);cursor:pointer;transition:all .15s;flex-shrink:0;}
+.t-cell.done{background:var(--gold);}
+.t-cell:hover{transform:scale(1.3);}
+.chart-canvas{width:100%;height:160px;}
+/* MONTHS */
+.months-heading{font-family:var(--font);font-size:1rem;font-weight:700;text-align:center;margin-bottom:1rem;}
+.months-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;}
+.month-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.1rem;min-height:120px;}
+.month-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem;}
+.month-name{font-family:var(--font);font-size:.85rem;font-weight:700;}
+.month-pct{font-size:.72rem;font-weight:700;color:var(--accent-dark);font-family:var(--font);}
+.month-goals-list{list-style:none;margin-bottom:.4rem;}
+.goal-row{display:flex;align-items:center;gap:.35rem;padding:.18rem 0;font-size:.75rem;}
+.goal-row input[type=checkbox]{accent-color:var(--accent);width:12px;height:12px;flex-shrink:0;cursor:pointer;}
+.goal-row .goal-text{flex:1;cursor:default;}
+.goal-row.done-goal .goal-text{text-decoration:line-through;color:var(--text-light);}
+.goal-row .edit-btn,.goal-row .del-btn{background:none;border:none;cursor:pointer;font-size:.7rem;padding:.1rem .2rem;border-radius:3px;color:var(--text-muted);opacity:0;transition:opacity .15s;}
+.goal-row:hover .edit-btn,.goal-row:hover .del-btn{opacity:1;}
+.month-add-btn{display:flex;align-items:center;gap:.25rem;padding:.25rem .55rem;background:var(--surface);border:1.5px dashed var(--border);border-radius:6px;font-size:.7rem;font-weight:600;font-family:var(--font);cursor:pointer;color:var(--text-muted);width:100%;justify-content:center;transition:all .2s;margin-top:.35rem;}
+.month-add-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-light);}
+.empty-month{font-size:.72rem;color:var(--text-light);font-style:italic;padding:.25rem 0;}
+</style>
+</head>
+<body>
+<nav class="nav">
+  <a href="index.html" class="nav-brand"><svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>WeAchieve</a>
+  <div class="nav-links">
+    <a href="community.html">Community</a>
+    <a href="messages.html">Messages</a>
+    <a href="profile_achiever.html">Profile</a>
+    <a href="settings.html">Settings</a>
+  </div>
+</nav>
+
+<div class="page-wrap">
+  <div class="top-grid">
+    <div class="section-card">
+      <div class="sec-title">
+        Monthly Habit Tracker
+        <button class="dropdown-btn" id="habitDropBtn" onclick="toggleHabitDropdown()">▼</button>
+      </div>
+      <div class="habit-selector" id="habitSelector"></div>
+      <div id="trackerWrap"></div>
+    </div>
+    <div class="section-card">
+      <div class="sec-title">Monthly Goal Completion (%)</div>
+      <canvas class="chart-canvas" id="goalChart"></canvas>
+    </div>
+  </div>
+
+  <div class="months-heading">📅 Yearly Goals — Monthly Breakdown</div>
+  <div class="months-grid" id="monthsGrid"></div>
+</div>
+
+<!-- ADD / EDIT GOAL MODAL -->
+<div class="modal-overlay" id="goalModal" onclick="if(event.target===this)closeGoalModal()">
+  <div class="modal">
+    <h3 id="goalModalTitle">Add Goal</h3>
+    <div class="form-group"><label>Goal *</label><input type="text" id="goalInput" placeholder="Enter your goal..."></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline btn-sm" onclick="closeGoalModal()">Cancel</button>
+      <button class="btn btn-dark btn-sm" onclick="submitGoal()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+// ── Habits list (same as profile page — in real app GET /api/habits) ──
+let habits=[
+  {id:1,name:'Drink water'},
+  {id:2,name:'Read book'},
+  {id:3,name:'Exercise'},
+];
+let selectedHabitId=habits[0]?.id||null;
+let habitDropOpen=false;
+
+// ── Tracker ──
+function getTrackerKey(hid){return 'wa_tracker_'+hid;}
+function getTrackerData(hid){try{return JSON.parse(localStorage.getItem(getTrackerKey(hid))||'{}');}catch{return {};}}
+function setTrackerData(hid,data){localStorage.setItem(getTrackerKey(hid),JSON.stringify(data));}
+
+function toggleHabitDropdown(){
+  habitDropOpen=!habitDropOpen;
+  document.getElementById('habitSelector').classList.toggle('show',habitDropOpen);
+  document.getElementById('habitDropBtn').classList.toggle('open',habitDropOpen);
+}
+function renderHabitSelector(){
+  document.getElementById('habitSelector').innerHTML=habits.map(h=>`
+    <div class="habit-opt ${h.id===selectedHabitId?'selected':''}" onclick="selectHabit(${h.id})">${h.name}</div>`).join('');
+}
+function selectHabit(id){
+  selectedHabitId=id;habitDropOpen=false;
+  document.getElementById('habitSelector').classList.remove('show');
+  document.getElementById('habitDropBtn').classList.remove('open');
+  renderHabitSelector();renderTracker();
+}
+const DAYS_LBL=['M','T','W','T','F','S','S'];
+function renderTracker(){
+  const data=getTrackerData(selectedHabitId);
+  let html='';
+  DAYS_LBL.forEach((d,row)=>{
+    html+=`<div class="tracker-row"><div class="t-label">${d}</div>`;
+    for(let col=0;col<30;col++){
+      const key=row+'_'+col;
+      html+=`<div class="t-cell ${data[key]?'done':''}" onclick="toggleCell(${row},${col})"></div>`;
+    }
+    html+='</div>';
+  });
+  document.getElementById('trackerWrap').innerHTML=html;
+}
+function toggleCell(row,col){
+  const data=getTrackerData(selectedHabitId);
+  data[row+'_'+col]=!data[row+'_'+col];
+  setTrackerData(selectedHabitId,data);renderTracker();
+}
+
+// ── Monthly goals state ──
+const MONTH_NAMES=['January','February','March','April','May','June','July','August','September','October','November','December'];
+// Each month: array of {id, text, done}
+function getMonthGoals(mIdx){
+  try{return JSON.parse(localStorage.getItem('wa_month_goals_'+mIdx)||'[]');}catch{return [];}
+}
+function setMonthGoals(mIdx,arr){localStorage.setItem('wa_month_goals_'+mIdx,JSON.stringify(arr));}
+
+let goalPctData=MONTH_NAMES.map((_,i)=>{
+  const arr=getMonthGoals(i);
+  if(!arr.length)return 0;
+  return Math.round(arr.filter(g=>g.done).length/arr.length*100);
+});
+
+// ── Goal modal state ──
+let editingGoalMonth=null;
+let editingGoalId=null;
+let goalIdCounter=Date.now();
+
+function renderMonths(){
+  document.getElementById('monthsGrid').innerHTML=MONTH_NAMES.map((name,idx)=>{
+    const goals=getMonthGoals(idx);
+    const pct=goals.length?Math.round(goals.filter(g=>g.done).length/goals.length*100):0;
+    return `<div class="month-card">
+      <div class="month-header">
+        <span class="month-name">${name}</span>
+        ${pct>0?`<span class="month-pct">${pct}%</span>`:''}
+      </div>
+      <ul class="month-goals-list">
+        ${goals.length?goals.map(g=>`
+          <li class="goal-row ${g.done?'done-goal':''}">
+            <input type="checkbox" ${g.done?'checked':''} onchange="toggleMonthGoal(${idx},'${g.id}')">
+            <span class="goal-text">${g.text}</span>
+            <button class="edit-btn" onclick="openEditGoal(${idx},'${g.id}')" title="Edit">✏️</button>
+            <button class="del-btn" onclick="deleteMonthGoal(${idx},'${g.id}')" title="Delete">🗑️</button>
+          </li>`).join('')
+          :'<li class="empty-month">No goals yet</li>'}
+      </ul>
+      <button class="month-add-btn" onclick="openAddGoal(${idx})">＋ Add Goal</button>
+    </div>`;
+  }).join('');
+}
+
+function toggleMonthGoal(mIdx,id){
+  const arr=getMonthGoals(mIdx);
+  const g=arr.find(x=>x.id===id);
+  if(!g)return;
+  g.done=!g.done;
+  setMonthGoals(mIdx,arr);
+  goalPctData[mIdx]=arr.length?Math.round(arr.filter(x=>x.done).length/arr.length*100):0;
+  // FETCH WIRING:
+  // try { await apiCall('PATCH', `/goals/${id}/toggle`); } catch(e){}
+  renderMonths();drawChart();
+}
+function deleteMonthGoal(mIdx,id){
+  const arr=getMonthGoals(mIdx).filter(x=>x.id!==id);
+  setMonthGoals(mIdx,arr);
+  goalPctData[mIdx]=arr.length?Math.round(arr.filter(x=>x.done).length/arr.length*100):0;
+  // FETCH WIRING:
+  // try { await apiCall('DELETE', `/goals/${id}`); } catch(e){}
+  renderMonths();drawChart();
+}
+function openAddGoal(mIdx){
+  editingGoalMonth=mIdx;editingGoalId=null;
+  document.getElementById('goalModalTitle').textContent='Add Goal — '+MONTH_NAMES[mIdx];
+  document.getElementById('goalInput').value='';
+  document.getElementById('goalModal').classList.add('open');
+  setTimeout(()=>document.getElementById('goalInput').focus(),80);
+}
+function openEditGoal(mIdx,id){
+  editingGoalMonth=mIdx;editingGoalId=id;
+  const g=getMonthGoals(mIdx).find(x=>x.id===id);
+  document.getElementById('goalModalTitle').textContent='Edit Goal — '+MONTH_NAMES[mIdx];
+  document.getElementById('goalInput').value=g?g.text:'';
+  document.getElementById('goalModal').classList.add('open');
+  setTimeout(()=>document.getElementById('goalInput').focus(),80);
+}
+function closeGoalModal(){document.getElementById('goalModal').classList.remove('open');editingGoalMonth=null;editingGoalId=null;}
+function submitGoal(){
+  const val=document.getElementById('goalInput').value.trim();
+  if(!val||editingGoalMonth===null)return;
+  const arr=getMonthGoals(editingGoalMonth);
+  if(editingGoalId){
+    const g=arr.find(x=>x.id===editingGoalId);
+    if(g)g.text=val;
+    // FETCH WIRING:
+    // try { await apiCall('PUT', `/goals/${editingGoalId}`, { name: val }); } catch(e){}
+  } else {
+    arr.push({id:'g_'+(goalIdCounter++),text:val,done:false});
+    // FETCH WIRING:
+    // try { const d = await apiCall('POST', '/goals', { name: val, month: MONTH_NAMES[editingGoalMonth], type: 'yearly' }); arr[arr.length-1].id = d.id; } catch(e){}
+  }
+  setMonthGoals(editingGoalMonth,arr);
+  goalPctData[editingGoalMonth]=arr.length?Math.round(arr.filter(x=>x.done).length/arr.length*100):0;
+  renderMonths();drawChart();closeGoalModal();
+  showToast(editingGoalId?'Goal updated ✅':'Goal added ✅');
+}
+
+// ── Goal chart ──
+const CHART_MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function drawChart(){
+  const canvas=document.getElementById('goalChart');
+  const dpr=window.devicePixelRatio||1;
+  const W=canvas.parentElement.clientWidth-48||400;
+  const H=160;
+  canvas.width=W*dpr;canvas.height=H*dpr;
+  canvas.style.width=W+'px';canvas.style.height=H+'px';
+  const ctx=canvas.getContext('2d');
+  ctx.scale(dpr,dpr);
+  ctx.clearRect(0,0,W,H);
+  const pad={l:32,r:8,t:12,b:22};
+  const cW=W-pad.l-pad.r,cH=H-pad.t-pad.b;
+  ctx.strokeStyle='#f3f4f6';ctx.lineWidth=1;
+  [0,50,100].forEach(p=>{
+    const y=pad.t+cH*(1-p/100);
+    ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(pad.l+cW,y);ctx.stroke();
+  });
+  const bw=cW/12*.45;
+  goalPctData.forEach((pct,i)=>{
+    const x=pad.l+(i/12)*cW+(cW/12)*.1;
+    const bh=Math.max((pct/100)*cH,pct>0?2:0);
+    const y=pad.t+cH-bh;
+    const grad=ctx.createLinearGradient(0,y,0,y+bh);
+    grad.addColorStop(0,'#22c55e');grad.addColorStop(1,'#86efac');
+    ctx.fillStyle=pct>0?grad:'#e5e7eb';
+    ctx.beginPath();ctx.roundRect(x,y,bw,Math.max(bh,2),2);ctx.fill();
+    if(pct>0){
+      ctx.fillStyle='#16a34a';ctx.font=`bold 7px Sora,sans-serif`;ctx.textAlign='center';
+      ctx.fillText(pct+'%',x+bw/2,y-2);
+    }
+  });
+  ctx.fillStyle='#9ca3af';ctx.font='8px Nunito,sans-serif';ctx.textAlign='center';
+  CHART_MONTHS.forEach((m,i)=>ctx.fillText(m,pad.l+(i/12)*cW+cW/24,H-4));
+  ctx.textAlign='right';ctx.font='7.5px Nunito,sans-serif';
+  ['100%','50%','0%'].forEach((l,i)=>ctx.fillText(l,pad.l-3,pad.t+cH*(i*.5)+3));
+}
+window.addEventListener('resize',()=>setTimeout(drawChart,80));
+
+// ── View-only mode (when coach clicks achiever) ──
+const urlParams=new URLSearchParams(window.location.search);
+if(urlParams.get('viewOnly')==='1'){
+  const viewAchiever=JSON.parse(sessionStorage.getItem('wa_view_achiever')||'null');
+  if(viewAchiever){
+    const banner=document.createElement('div');
+    banner.style.cssText='background:#dbeafe;border:1.5px solid #93c5fd;border-radius:10px;padding:.75rem 1.25rem;margin-bottom:1.25rem;display:flex;align-items:center;justify-content:space-between;font-family:var(--font);font-size:.85rem;';
+    banner.innerHTML=`<span>👁 Viewing <strong>${viewAchiever.name}</strong>'s progress — <em>read-only mode</em></span>
+      <a href="profile_coach.html" class="btn btn-outline btn-sm">← Back to Coach</a>`;
+    document.querySelector('.page-wrap').prepend(banner);
+    // Disable all interactive elements
+    document.querySelectorAll('.month-add-btn,.t-cell,.dropdown-btn').forEach(el=>{
+      el.style.pointerEvents='none';el.style.opacity='.5';
+    });
+  }
+}
+
+// ── Init ──
+renderHabitSelector();renderTracker();renderMonths();
+setTimeout(drawChart,100);
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape')closeGoalModal();
+  if(e.key==='Enter'&&document.getElementById('goalModal').classList.contains('open'))submitGoal();
+});
+</script>
+</body>
+</html>

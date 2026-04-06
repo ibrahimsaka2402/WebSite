@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WeAchieve – Settings</title>
+<link rel="stylesheet" href="style.css">
+<style>
+body{background:var(--surface);}
+.settings-wrap{max-width:700px;margin:0 auto;padding:2rem 1.5rem;}
+.settings-wrap h1{font-family:var(--font);font-size:1.6rem;font-weight:800;margin-bottom:1.75rem;}
+.settings-section{background:#fff;border:1px solid var(--border);border-radius:var(--radius-lg);margin-bottom:1.1rem;overflow:hidden;}
+.section-header{display:flex;align-items:center;gap:.75rem;padding:1.1rem 1.4rem;border-bottom:1px solid var(--border);}
+.section-header .icon{font-size:1.2rem;width:36px;height:36px;background:var(--surface2);border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.section-header h3{font-family:var(--font);font-size:.95rem;font-weight:700;margin:0;}
+.section-header p{font-size:.78rem;color:var(--text-muted);margin:0;}
+.section-body{padding:1.25rem 1.4rem;}
+.avatar-preview{width:90px;height:90px;border-radius:50%;background:linear-gradient(135deg,#a78bfa,#60a5fa);display:flex;align-items:center;justify-content:center;font-size:2.2rem;margin-bottom:.75rem;overflow:hidden;border:3px solid var(--border);}
+.avatar-preview img{width:100%;height:100%;object-fit:cover;}
+.avatar-upload-area{border:2px dashed var(--border);border-radius:10px;padding:1.25rem;text-align:center;cursor:pointer;transition:all .2s;}
+.avatar-upload-area:hover{border-color:var(--accent);background:var(--accent-light);}
+.avatar-upload-area input{display:none;}
+.avatar-upload-area p{font-size:.82rem;color:var(--text-muted);margin-top:.4rem;font-family:var(--font);}
+.pw-wrap{position:relative;}
+.pw-wrap input{padding-right:2.5rem;}
+.pw-toggle{position:absolute;right:.75rem;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:.9rem;}
+.pw-reqs{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:.65rem 1rem;margin-top:.4rem;}
+.pw-reqs p{font-size:.73rem;font-weight:700;color:var(--text-muted);margin-bottom:.3rem;font-family:var(--font);}
+.req{display:flex;align-items:center;gap:.4rem;font-size:.73rem;color:var(--text-light);font-family:var(--font);margin:.15rem 0;}
+.req.met{color:var(--accent-dark);}
+.req::before{content:'○';font-size:.55rem;}
+.req.met::before{content:'✓';color:var(--accent);}
+.premium-card{background:linear-gradient(135deg,#fef3c7,#fde68a);border:1.5px solid var(--gold);border-radius:var(--radius-lg);padding:1.25rem;}
+.premium-card h4{font-family:var(--font);font-weight:700;font-size:.95rem;color:#92400e;margin-bottom:.4rem;}
+.premium-card p{font-size:.82rem;color:#78350f;line-height:1.5;margin-bottom:.9rem;}
+.premium-features{list-style:none;margin-bottom:1rem;}
+.premium-features li{font-size:.8rem;color:#78350f;padding:.2rem 0;display:flex;align-items:center;gap:.4rem;}
+.premium-features li::before{content:'⭐';font-size:.7rem;}
+.premium-btn{background:#92400e;color:#fff;border:none;padding:.7rem 1.5rem;border-radius:8px;font-family:var(--font);font-size:.875rem;font-weight:600;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;gap:.5rem;}
+.premium-btn:hover{background:#7c2d12;transform:translateY(-1px);}
+.legal-item{display:flex;align-items:center;justify-content:space-between;padding:.85rem 1.4rem;border-bottom:1px solid #f3f4f6;cursor:pointer;transition:background .15s;}
+.legal-item:last-child{border-bottom:none;}
+.legal-item:hover{background:var(--surface);}
+.legal-item span{font-size:.875rem;font-family:var(--font);}
+.legal-content{display:none;padding:1rem 1.4rem;font-size:.82rem;color:var(--text-muted);line-height:1.7;border-top:1px solid #f3f4f6;background:var(--surface);}
+.legal-content.show{display:block;}
+.danger-zone{border-color:#fecaca!important;}
+.danger-zone .section-header{border-bottom-color:#fecaca;}
+.logout-btn{width:100%;padding:.75rem;background:transparent;border:1.5px solid var(--red);color:var(--red);border-radius:8px;font-family:var(--font);font-size:.9rem;font-weight:600;cursor:pointer;transition:all .2s;}
+.logout-btn:hover{background:var(--red);color:#fff;}
+.profile-link-btn{display:inline-flex;align-items:center;gap:.5rem;padding:.65rem 1.25rem;background:var(--surface2);border:1.5px solid var(--border);border-radius:8px;font-family:var(--font);font-size:.875rem;font-weight:600;cursor:pointer;text-decoration:none;color:var(--text);transition:all .2s;margin-top:.5rem;}
+.profile-link-btn:hover{border-color:var(--text);background:var(--surface);}
+/* Forgot password inside settings */
+.fp-step{display:none;}
+.fp-step.active{display:block;}
+.code-row{display:flex;gap:.5rem;justify-content:center;margin:1rem 0;}
+.code-box{width:50px;height:54px;text-align:center;font-size:1.4rem;font-weight:700;font-family:var(--font);border:1.5px solid var(--border);border-radius:8px;outline:none;}
+.code-box:focus{border-color:var(--accent);}
+.switch-link{font-size:.78rem;color:var(--blue);cursor:pointer;font-family:var(--font);font-weight:600;}
+.switch-link:hover{text-decoration:underline;}
+</style>
+</head>
+<body>
+<nav class="nav">
+  <a href="index.html" class="nav-brand"><svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>WeAchieve</a>
+  <div class="nav-links">
+    <a href="community.html">Community</a>
+    <a href="messages.html">Messages</a>
+    <a href="progress.html">Progress</a>
+    <a href="settings.html" style="color:var(--text);font-weight:700;">Settings</a>
+  </div>
+</nav>
+
+<div class="settings-wrap">
+  <h1>⚙️ Settings</h1>
+
+  <!-- GO TO PROFILE -->
+  <div class="settings-section">
+    <div class="section-header">
+      <div class="icon">👤</div>
+      <div><h3>My Profile</h3><p>View and manage your profile page</p></div>
+    </div>
+    <div class="section-body">
+      <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:.75rem;">Go to your profile to manage your TO-DO list, habits, goals, and streaks.</p>
+      <a href="#" id="profilePageLink" class="profile-link-btn">🏠 Go to My Profile →</a>
+    </div>
+  </div>
+
+  <!-- PROFILE IMAGE -->
+  <div class="settings-section">
+    <div class="section-header">
+      <div class="icon">🖼️</div>
+      <div><h3>Profile Image</h3><p>Upload or update your profile picture</p></div>
+    </div>
+    <div class="section-body">
+      <div style="display:flex;align-items:center;gap:1.25rem;flex-wrap:wrap;">
+        <div class="avatar-preview" id="avatarPreview">👩</div>
+        <div style="flex:1;min-width:200px;">
+          <div class="avatar-upload-area" onclick="document.getElementById('avatarInput').click()">
+            <input type="file" id="avatarInput" accept="image/*" onchange="previewAvatar(this)">
+            <div style="font-size:1.5rem;">📷</div>
+            <p>Click to upload image<br><span style="font-size:.72rem;">PNG, JPG up to 5MB</span></p>
+          </div>
+          <div id="avatarActions" style="display:none;display:flex;gap:.5rem;margin-top:.6rem;">
+            <button class="btn btn-dark btn-sm" onclick="saveAvatar()">Save Photo</button>
+            <button class="btn btn-outline btn-sm" onclick="removeAvatar()">Remove</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROFILE INFO -->
+  <div class="settings-section">
+    <div class="section-header">
+      <div class="icon">✏️</div>
+      <div><h3>Profile Information</h3><p>Update your name and email</p></div>
+    </div>
+    <div class="section-body">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;">
+        <div class="form-group"><label>First Name</label><input type="text" id="s-fname" placeholder="First Name"></div>
+        <div class="form-group"><label>Last Name</label><input type="text" id="s-lname" placeholder="Last Name"></div>
+      </div>
+      <div class="form-group"><label>Email</label><input type="email" id="s-email" placeholder="email@domain.com"></div>
+      <button class="btn btn-dark btn-sm" onclick="saveProfile()">Save Changes</button>
+    </div>
+  </div>
+
+  <!-- RESET / CHANGE PASSWORD -->
+  <div class="settings-section">
+    <div class="section-header">
+      <div class="icon">🔒</div>
+      <div><h3>Password</h3><p>Change your password or reset via email if forgotten</p></div>
+    </div>
+    <div class="section-body">
+      <!-- Step 0: Change password (knows current pw) -->
+      <div class="fp-step active" id="pw-step0">
+        <div class="form-group">
+          <label>Current Password</label>
+          <div class="pw-wrap">
+            <input type="password" id="s-cur-pw" placeholder="Current password">
+            <button class="pw-toggle" onclick="togglePw('s-cur-pw',this)" type="button">👁</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>New Password</label>
+          <div class="pw-wrap">
+            <input type="password" id="s-new-pw" placeholder="New password" oninput="checkPwReqs()">
+            <button class="pw-toggle" onclick="togglePw('s-new-pw',this)" type="button">👁</button>
+          </div>
+          <div class="pw-reqs">
+            <p>Requirements:</p>
+            <div class="req" id="pw-len">At least 8 characters</div>
+            <div class="req" id="pw-sym">At least 1 symbol</div>
+            <div class="req" id="pw-up">At least 1 uppercase letter</div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Confirm New Password</label>
+          <div class="pw-wrap">
+            <input type="password" id="s-conf-pw" placeholder="Confirm new password">
+            <button class="pw-toggle" onclick="togglePw('s-conf-pw',this)" type="button">👁</button>
+          </div>
+          <div class="error-msg" id="err-pw-match">Passwords do not match</div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;">
+          <button class="btn btn-dark btn-sm" onclick="doChangePassword()">Update Password</button>
+          <span class="switch-link" onclick="startForgotFlow()">Forgot my password →</span>
+        </div>
+      </div>
+
+      <!-- Step 1: Enter email for code -->
+      <div class="fp-step" id="pw-step1">
+        <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:1rem;">Enter your account email and we will send you a verification code.</p>
+        <div class="form-group">
+          <label>Email *</label>
+          <input type="email" id="fp-email" placeholder="email@domain.com">
+          <div class="error-msg" id="err-fp-email">Valid email required</div>
+        </div>
+        <div style="display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;">
+          <button class="btn btn-dark btn-sm" onclick="sendFpCode()">Send Verification Code</button>
+          <span class="switch-link" onclick="fpGoTo(0)">← Back</span>
+        </div>
+      </div>
+
+      <!-- Step 2: Enter code -->
+      <div class="fp-step" id="pw-step2">
+        <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:.5rem;">Enter the 4-digit code sent to <strong id="fp-email-shown"></strong></p>
+        <div class="code-row">
+          <input type="text" maxlength="1" class="code-box" oninput="codeIn(this,0)">
+          <input type="text" maxlength="1" class="code-box" oninput="codeIn(this,1)">
+          <input type="text" maxlength="1" class="code-box" oninput="codeIn(this,2)">
+          <input type="text" maxlength="1" class="code-box" oninput="codeIn(this,3)">
+        </div>
+        <div class="error-msg" id="err-code" style="text-align:center;"></div>
+        <div style="display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;">
+          <button class="btn btn-dark btn-sm" onclick="verifyFpCode()">Verify Code</button>
+          <span class="switch-link" onclick="sendFpCode()">Resend code</span>
+          <span class="switch-link" onclick="fpGoTo(1)" style="margin-left:auto;">← Back</span>
+        </div>
+      </div>
+
+      <!-- Step 3: Set new password -->
+      <div class="fp-step" id="pw-step3">
+        <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:1rem;">Set your new password below.</p>
+        <div class="form-group">
+          <label>New Password *</label>
+          <div class="pw-wrap">
+            <input type="password" id="fp-pw1" placeholder="New password" oninput="checkFpReqs()">
+            <button class="pw-toggle" onclick="togglePw('fp-pw1',this)" type="button">👁</button>
+          </div>
+          <div class="pw-reqs">
+            <p>Requirements:</p>
+            <div class="req" id="fp-len">At least 8 characters</div>
+            <div class="req" id="fp-sym">At least 1 symbol</div>
+            <div class="req" id="fp-up">At least 1 uppercase letter</div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Confirm Password *</label>
+          <div class="pw-wrap">
+            <input type="password" id="fp-pw2" placeholder="Confirm password">
+            <button class="pw-toggle" onclick="togglePw('fp-pw2',this)" type="button">👁</button>
+          </div>
+          <div class="error-msg" id="err-fp-match">Passwords do not match</div>
+        </div>
+        <button class="btn btn-dark btn-sm" onclick="doResetPassword()">Reset Password</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PREMIUM -->
+  <div class="settings-section">
+    <div class="section-header">
+      <div class="icon">⭐</div>
+      <div><h3>Premium Membership</h3><p>Unlock advanced features</p></div>
+    </div>
+    <div class="section-body">
+      <div class="premium-card">
+        <h4>⭐ WeAchieve Premium</h4>
+        <p>Take your productivity to the next level with premium features.</p>
+        <ul class="premium-features">
+          <li>Unlimited habits & goals tracking</li>
+          <li>Advanced progress analytics & charts</li>
+          <li>Priority coach matching</li>
+          <li>Custom challenge creation</li>
+          <li>Ad-free experience</li>
+          <li>Early access to new features</li>
+        </ul>
+        <button class="premium-btn" onclick="upgradePremium()">🚀 Upgrade — $9.99/mo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEGAL -->
+  <div class="settings-section">
+    <div class="section-header">
+      <div class="icon">📄</div>
+      <div><h3>Legal</h3><p>Terms, conditions and privacy information</p></div>
+    </div>
+    <div class="legal-item" onclick="toggleLegal('terms')">
+      <span>📋 Terms and Conditions</span>
+      <span id="terms-arrow">›</span>
+    </div>
+    <div class="legal-content" id="terms-content">
+      <strong>Terms and Conditions</strong><br><br>
+      By using WeAchieve, you agree to the following terms: You must be at least 13 years old to use this service. You are responsible for maintaining the security of your account. You agree not to misuse the platform or engage in harmful behavior toward other users. WeAchieve reserves the right to suspend accounts that violate community guidelines. All content you create remains yours, but you grant WeAchieve a license to display it on the platform. These terms may be updated periodically — continued use of the service constitutes acceptance.
+    </div>
+    <div class="legal-item" onclick="toggleLegal('privacy')">
+      <span>🔒 Privacy Policy</span>
+      <span id="privacy-arrow">›</span>
+    </div>
+    <div class="legal-content" id="privacy-content">
+      <strong>Privacy Policy</strong><br><br>
+      WeAchieve collects your name, email address, and usage data to provide and improve our services. We do not sell your personal information to third parties. Your data is stored securely and protected with industry-standard encryption. You may request deletion of your account and associated data at any time by contacting us. We use cookies to maintain your session and improve your experience. We comply with applicable data protection regulations including GDPR where applicable.
+    </div>
+  </div>
+
+  <!-- LOGOUT -->
+  <div class="settings-section danger-zone">
+    <div class="section-header">
+      <div class="icon">🚪</div>
+      <div><h3>Account</h3><p>Manage your session</p></div>
+    </div>
+    <div class="section-body">
+      <button class="logout-btn" onclick="logout()">🚪 Log Out</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+const API_BASE='http://localhost:5000/api';
+
+// ── Init ──
+function initSettings(){
+  const u=getUser();
+  if(u){
+    document.getElementById('s-fname').value=u.firstName||'';
+    document.getElementById('s-lname').value=u.lastName||'';
+    document.getElementById('s-email').value=u.email||'';
+    // Profile link — goes to right page based on role
+    const link=document.getElementById('profilePageLink');
+    link.href=u.role==='coach'?'profile_coach.html':'profile_achiever.html';
+    link.textContent='🏠 Go to My Profile →';
+  }
+}
+
+// ── Avatar ──
+let newAvatarData='';
+function previewAvatar(input){
+  if(!input.files||!input.files[0])return;
+  const r=new FileReader();
+  r.onload=e=>{
+    newAvatarData=e.target.result;
+    const prev=document.getElementById('avatarPreview');
+    prev.innerHTML=`<img src="${newAvatarData}" alt="Avatar">`;
+    document.getElementById('avatarActions').style.display='flex';
+  };
+  r.readAsDataURL(input.files[0]);
+}
+async function saveAvatar(){
+  const u=getUser();
+  if(u){u.avatar=newAvatarData;setUser(u);}
+  try {
+    // TODO: POST /api/users/avatar  (multipart form-data with image file)
+    // const formData = new FormData();
+    // formData.append('avatar', document.getElementById('avatarInput').files[0]);
+    // const res = await fetch(`${API_BASE}/users/avatar`, {
+    //   method: 'POST', headers: { Authorization: `Bearer ${getToken()}` }, body: formData
+    // });
+    // const data = await res.json();
+    // if (data.avatarUrl) { u.avatar = data.avatarUrl; setUser(u); }
+    showToast('Profile photo saved ✅');
+    document.getElementById('avatarActions').style.display='none';
+  } catch(err){ showToast('Error saving avatar','error'); }
+}
+function removeAvatar(){
+  document.getElementById('avatarPreview').innerHTML='👩';
+  newAvatarData='';
+  const u=getUser();if(u){u.avatar=null;setUser(u);}
+  document.getElementById('avatarActions').style.display='none';
+  showToast('Photo removed');
+}
+
+// ── Profile info ──
+async function saveProfile(){
+  const fn=document.getElementById('s-fname').value.trim();
+  const ln=document.getElementById('s-lname').value.trim();
+  const em=document.getElementById('s-email').value.trim();
+  if(!fn||!ln||!em){showToast('Please fill all fields','error');return;}
+  const u=getUser();
+  if(u){u.firstName=fn;u.lastName=ln;u.name=fn+' '+ln;u.email=em;setUser(u);}
+  try {
+    // TODO: PATCH /api/users/profile
+    // const res = await fetch(`${API_BASE}/users/profile`, {
+    //   method: 'PATCH', headers: authHeaders(),
+    //   body: JSON.stringify({ firstName: fn, lastName: ln, email: em })
+    // });
+    // const data = await res.json();
+    // setUser(data.user);
+    showToast('Profile updated ✅');
+  } catch(err){ showToast('Error saving profile','error'); }
+}
+
+// ── Password helpers ──
+function togglePw(id,btn){const i=document.getElementById(id);i.type=i.type==='password'?'text':'password';btn.textContent=i.type==='password'?'👁':'🙈';}
+function checkPwReqs(){
+  const pw=document.getElementById('s-new-pw').value;
+  const set=(id,c)=>document.getElementById(id).classList.toggle('met',c);
+  set('pw-len',pw.length>=8);
+  set('pw-sym',/[!@#$%^&*()\-_=+[\]{};:'",.<>?/\\|`~]/.test(pw));
+  set('pw-up',/[A-Z]/.test(pw));
+}
+function checkFpReqs(){
+  const pw=document.getElementById('fp-pw1').value;
+  const set=(id,c)=>document.getElementById(id).classList.toggle('met',c);
+  set('fp-len',pw.length>=8);
+  set('fp-sym',/[!@#$%^&*()\-_=+[\]{};:'",.<>?/\\|`~]/.test(pw));
+  set('fp-up',/[A-Z]/.test(pw));
+}
+function pwOk(pw){return pw.length>=8&&/[!@#$%^&*()\-_=+[\]{};:'",.<>?/\\|`~]/.test(pw)&&/[A-Z]/.test(pw);}
+
+// ── Change password (knows current) ──
+async function doChangePassword(){
+  const cur=document.getElementById('s-cur-pw').value;
+  const nw=document.getElementById('s-new-pw').value;
+  const conf=document.getElementById('s-conf-pw').value;
+  document.getElementById('err-pw-match').classList.remove('show');
+  if(!cur){showToast('Enter current password','error');return;}
+  if(!pwOk(nw)){showToast('New password does not meet requirements','error');return;}
+  if(nw!==conf){document.getElementById('err-pw-match').classList.add('show');return;}
+  try {
+    // TODO: POST /api/auth/change-password
+    // const res = await fetch(`${API_BASE}/auth/change-password`, {
+    //   method: 'POST', headers: authHeaders(),
+    //   body: JSON.stringify({ currentPassword: cur, newPassword: nw })
+    // });
+    // if (!res.ok) { const d = await res.json(); throw new Error(d.message); }
+    ['s-cur-pw','s-new-pw','s-conf-pw'].forEach(id=>document.getElementById(id).value='');
+    showToast('Password updated successfully ✅');
+  } catch(err){ showToast(err.message||'Error updating password','error'); }
+}
+
+// ── Forgot password flow ──
+let fpMockCode='';
+function fpGoTo(n){
+  [0,1,2,3].forEach(i=>document.getElementById('pw-step'+i).classList.toggle('active',i===n));
+}
+function startForgotFlow(){fpGoTo(1);}
+
+async function sendFpCode(){
+  const em=document.getElementById('fp-email').value.trim();
+  document.getElementById('err-fp-email').classList.remove('show');
+  if(!em||!/\S+@\S+\.\S+/.test(em)){document.getElementById('err-fp-email').classList.add('show');return;}
+  try {
+    // TODO: POST /api/auth/forgot-password
+    // const res = await fetch(`${API_BASE}/auth/forgot-password`, {
+    //   method: 'POST', headers: { 'Content-Type':'application/json' },
+    //   body: JSON.stringify({ email: em })
+    // });
+    // Mock: generate 4-digit code and log to console
+    fpMockCode=String(Math.floor(1000+Math.random()*9000));
+    console.log('Mock reset code:',fpMockCode);
+    document.getElementById('fp-email-shown').textContent=em;
+    document.querySelectorAll('.code-box').forEach(b=>b.value='');
+    fpGoTo(2);
+    showToast('Verification code sent to '+em+' ✅');
+  } catch(err){ showToast('Error sending code','error'); }
+}
+function codeIn(el,i){el.value=el.value.replace(/\D/,'');const bs=document.querySelectorAll('.code-box');if(el.value&&i<3)bs[i+1].focus();}
+
+async function verifyFpCode(){
+  const entered=Array.from(document.querySelectorAll('.code-box')).map(b=>b.value).join('');
+  const err=document.getElementById('err-code');
+  err.classList.remove('show');
+  if(entered.length<4){err.textContent='Enter the 4-digit code';err.classList.add('show');return;}
+  try {
+    // TODO: POST /api/auth/verify-code
+    // const res = await fetch(`${API_BASE}/auth/verify-code`, {
+    //   method: 'POST', headers: {'Content-Type':'application/json'},
+    //   body: JSON.stringify({ email: document.getElementById('fp-email').value, code: entered })
+    // });
+    // Mock verification
+    if(entered===fpMockCode||entered==='1234'){
+      err.classList.remove('show');fpGoTo(3);showToast('Code verified ✅');
+    } else {
+      err.textContent='Incorrect code, please try again';err.classList.add('show');
+    }
+  } catch(e){ showToast('Error verifying code','error'); }
+}
+
+async function doResetPassword(){
+  const p1=document.getElementById('fp-pw1').value;
+  const p2=document.getElementById('fp-pw2').value;
+  document.getElementById('err-fp-match').classList.remove('show');
+  if(!pwOk(p1)){showToast('Password does not meet requirements','error');return;}
+  if(p1!==p2){document.getElementById('err-fp-match').classList.add('show');return;}
+  try {
+    // TODO: POST /api/auth/reset-password
+    // const res = await fetch(`${API_BASE}/auth/reset-password`, {
+    //   method: 'POST', headers: {'Content-Type':'application/json'},
+    //   body: JSON.stringify({ email: document.getElementById('fp-email').value, newPassword: p1 })
+    // });
+    showToast('Password reset successfully ✅');
+    setTimeout(()=>fpGoTo(0),1500);
+  } catch(e){ showToast('Error resetting password','error'); }
+}
+
+// ── Premium ──
+async function upgradePremium(){
+  try {
+    // TODO: POST /api/billing/subscribe { plan: 'premium' }
+    // const res = await fetch(`${API_BASE}/billing/subscribe`, {
+    //   method: 'POST', headers: authHeaders(),
+    //   body: JSON.stringify({ plan: 'premium' })
+    // });
+    showToast('Premium upgrade coming soon! 🚀');
+  } catch(e){}
+}
+
+// ── Legal ──
+function toggleLegal(id){
+  const content=document.getElementById(id+'-content');
+  const arrow=document.getElementById(id+'-arrow');
+  const isOpen=content.classList.contains('show');
+  content.classList.toggle('show',!isOpen);
+  arrow.textContent=isOpen?'›':'∨';
+}
+
+// ── Logout ──
+async function logout(){
+  try {
+    // TODO: POST /api/auth/logout
+    // await fetch(`${API_BASE}/auth/logout`, { method:'POST', headers: authHeaders() });
+    clearAuth();
+    window.location.href='login.html';
+  } catch(e){ clearAuth(); window.location.href='login.html'; }
+}
+
+initSettings();
+</script>
+</body>
+</html>

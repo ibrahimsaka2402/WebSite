@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WeAchieve – My Profile</title>
+<link rel="stylesheet" href="style.css">
+<style>
+body{background:var(--surface);}
+.page-layout{display:grid;grid-template-columns:270px 1fr;gap:1.25rem;padding:1.25rem;max-width:1300px;margin:0 auto;}
+.sidebar{display:flex;flex-direction:column;gap:1rem;}
+.profile-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.5rem;text-align:center;}
+.avatar-circle{width:90px;height:90px;border-radius:50%;background:linear-gradient(135deg,#a78bfa,#60a5fa);display:flex;align-items:center;justify-content:center;font-size:2.2rem;border:3px solid var(--border);overflow:hidden;margin:0 auto .75rem;}
+.avatar-circle img{width:100%;height:100%;object-fit:cover;}
+.profile-name{display:flex;align-items:center;justify-content:center;gap:.4rem;font-family:var(--font);font-size:1.2rem;font-weight:700;margin-bottom:.2rem;}
+.profile-pts{font-size:.9rem;color:var(--text-muted);margin-bottom:.75rem;font-family:var(--font);font-weight:600;}
+.medals{display:flex;justify-content:center;gap:.5rem;font-size:1.4rem;margin-bottom:1rem;}
+.cal-card,.notes-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.1rem;}
+.cal-header{display:flex;align-items:center;justify-content:space-between;font-family:var(--font);font-size:.85rem;font-weight:700;color:var(--blue);margin-bottom:.6rem;}
+.cal-header button{background:none;border:none;cursor:pointer;font-size:1rem;color:var(--text-muted);}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;}
+.cal-day-lbl{font-size:.6rem;font-weight:700;color:var(--text-light);padding:.2rem 0;font-family:var(--font);}
+.cal-day{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.68rem;font-family:var(--font);margin:1px auto;}
+.cal-day.fire{background:var(--gold);color:#fff;font-size:.8rem;}
+.cal-day.today{border:2px solid var(--accent);}
+.notes-card h4{font-family:var(--font);font-size:.85rem;font-weight:700;margin-bottom:.6rem;display:flex;align-items:center;justify-content:space-between;}
+.notes-text{font-size:.8rem;color:var(--text-muted);line-height:1.6;font-style:italic;cursor:pointer;}
+.notes-edit{display:none;width:100%;font-size:.8rem;min-height:60px;margin-top:.4rem;}
+.notes-edit.show{display:block;}
+.main-content{display:flex;flex-direction:column;gap:1.1rem;}
+.section-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.4rem;}
+.sec-title{font-family:var(--font);font-size:1rem;font-weight:700;margin-bottom:.9rem;display:flex;align-items:center;justify-content:space-between;}
+.todo-table{width:100%;border-collapse:collapse;}
+.todo-table th{text-align:left;font-size:.7rem;font-weight:700;color:var(--text-muted);padding:.35rem .45rem;border-bottom:1px solid var(--border);font-family:var(--font);text-transform:uppercase;letter-spacing:.04em;}
+.todo-table td{padding:.5rem .45rem;font-size:.85rem;border-bottom:1px solid #f3f4f6;vertical-align:middle;}
+.todo-table tr:last-child td{border-bottom:none;}
+.todo-table tr.done td .task-name{text-decoration:line-through;color:var(--text-light);}
+.action-btn{background:none;border:none;cursor:pointer;padding:.2rem .35rem;border-radius:5px;font-size:.8rem;transition:background .15s;}
+.action-btn:hover{background:var(--surface2);}
+.hg-row{display:grid;grid-template-columns:1fr 1fr;gap:1.1rem;}
+.habit-item,.goal-item{display:flex;align-items:center;gap:.55rem;padding:.45rem 0;border-bottom:1px solid #f3f4f6;font-size:.85rem;}
+.habit-item:last-child,.goal-item:last-child{border-bottom:none;}
+.habit-item input[type=checkbox],.goal-item input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px;cursor:pointer;flex-shrink:0;}
+.habit-item.done .habit-lbl,.goal-item.done .goal-lbl{text-decoration:line-through;color:var(--text-light);}
+.habit-prog{font-size:.73rem;color:var(--text-muted);font-family:var(--font);white-space:nowrap;}
+.goal-section-lbl{font-size:.73rem;font-weight:700;color:var(--text-muted);margin:.6rem 0 .3rem;font-family:var(--font);text-transform:uppercase;letter-spacing:.05em;}
+.chart-bars{display:flex;align-items:flex-end;gap:.4rem;height:90px;margin-top:.9rem;}
+.bar-col{display:flex;flex-direction:column;align-items:center;flex:1;gap:.25rem;}
+.bar{width:100%;border-radius:5px 5px 0 0;transition:height .4s;min-height:3px;}
+.bar-lbl{font-size:.6rem;color:var(--text-muted);font-family:var(--font);}
+.stat-row{display:flex;gap:1.5rem;margin-top:.75rem;}
+.stat-item{text-align:center;}
+.stat-num{font-family:var(--font);font-size:1.3rem;font-weight:800;}
+.stat-lbl{font-size:.68rem;color:var(--text-muted);}
+.item-actions{display:flex;gap:.15rem;margin-left:auto;flex-shrink:0;}
+.empty-state{font-size:.82rem;color:var(--text-light);padding:.5rem 0;font-style:italic;}
+</style>
+</head>
+<body>
+<nav class="nav">
+  <a href="index.html" class="nav-brand"><svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>WeAchieve</a>
+  <div class="nav-links">
+    <a href="community.html">Community</a>
+    <a href="messages.html">Messages</a>
+    <a href="progress.html">Progress</a>
+    <a href="settings.html">Settings</a>
+  </div>
+</nav>
+
+<div class="page-layout">
+  <div class="sidebar">
+    <div class="profile-card">
+      <div class="avatar-circle" id="avatarCircle">👩</div>
+      <div class="profile-name"><span class="dot dot-green"></span><span id="profileName">Helena</span></div>
+      <div class="profile-pts user-points-display" id="ptsDisplay">0 pts</div>
+      <div class="medals" id="medalsRow">—</div>
+    </div>
+    <div class="cal-card">
+      <div class="cal-header">
+        <button onclick="prevMonth()">‹</button>
+        <span id="calTitle"></span>
+        <button onclick="nextMonth()">›</button>
+      </div>
+      <div class="cal-grid" id="calLabels"></div>
+      <div class="cal-grid" id="calDays"></div>
+    </div>
+    <div class="notes-card">
+      <h4>Notes <button class="action-btn" onclick="toggleNoteEdit()">✏️</button></h4>
+      <div class="notes-text" id="notesText" onclick="toggleNoteEdit()">"You don't have to be great to start, but you have to start to be great."</div>
+      <textarea class="notes-edit" id="notesEdit" placeholder="Write your note for today..."></textarea>
+      <div id="noteSaveRow" style="display:none;margin-top:.4rem;">
+        <button class="btn btn-dark btn-xs" onclick="saveNote()">Save</button>
+        <button class="btn btn-outline btn-xs" onclick="cancelNote()" style="margin-left:.4rem;">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="main-content">
+    <div class="section-card">
+      <div class="sec-title">TO-DO List <button class="add-btn" onclick="openModal('todo')">＋ Add Task</button></div>
+      <table class="todo-table">
+        <thead><tr><th>Task</th><th>Time</th><th>Priority</th><th></th></tr></thead>
+        <tbody id="todoBody"></tbody>
+      </table>
+    </div>
+    <div class="section-card">
+      <div class="sec-title">Completion Overview</div>
+      <div class="stat-row">
+        <div class="stat-item"><div class="stat-num" id="statTodo">0</div><div class="stat-lbl">Tasks Done</div></div>
+        <div class="stat-item"><div class="stat-num" id="statHabit">0</div><div class="stat-lbl">Habits Done</div></div>
+        <div class="stat-item"><div class="stat-num" id="statGoal">0</div><div class="stat-lbl">Goals Done</div></div>
+        <div class="stat-item"><div class="stat-num" id="statPts" style="color:var(--gold);">0</div><div class="stat-lbl">Points Today</div></div>
+      </div>
+      <div class="chart-bars" id="chartBars"></div>
+    </div>
+    <div class="hg-row">
+      <div class="section-card">
+        <div class="sec-title">Habits <button class="add-btn" onclick="openModal('habit')">＋ Add</button></div>
+        <div id="habitsList"></div>
+      </div>
+      <div class="section-card">
+        <div class="sec-title">Goals <button class="add-btn" onclick="openModal('goal')">＋ Add</button></div>
+        <div id="goalsList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <h3 id="modalTitle">Add Task</h3>
+    <div class="form-group"><label>Name *</label><input type="text" id="modalName" placeholder="Enter name..."></div>
+    <div id="modalExtras"></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline btn-sm" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-dark btn-sm" onclick="submitModal()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+const API = 'http://localhost:5000/api';
+
+// ── State ──
+let todos=[
+  {id:1,name:'Assignment 3 for Digital Design',time:'20:00',priority:'high',done:false},
+  {id:2,name:"Go for Dobby's daily walk",time:'08:00',priority:'medium',done:false},
+  {id:3,name:'Grocery',time:'11:00',priority:'high',done:false},
+  {id:4,name:'Meeting for HW4',time:'',priority:'low',done:false},
+];
+let habits=[
+  {id:1,name:'Drink water',target:8,current:3,done:false},
+  {id:2,name:'Read book',target:100,current:80,done:false},
+];
+let weeklyGoals=[{id:1,name:'Finish Assignment 3',done:false}];
+let monthlyGoals=[];
+let nextId=20,modalType='',editingId=null,todayPts=0,savedNote='"You don\'t have to be great to start, but you have to start to be great."';
+
+// ── FETCH: Load all data on page open ──
+async function loadAll(){
+  try {
+    const [todosRes,habitsRes,goalsRes] = await Promise.all([
+      fetch(API+'/todos',{headers:{'Authorization':'Bearer '+getToken()}}),
+      fetch(API+'/habits',{headers:{'Authorization':'Bearer '+getToken()}}),
+      fetch(API+'/goals',{headers:{'Authorization':'Bearer '+getToken()}})
+    ]);
+    if(todosRes.ok){const d=await todosRes.json();todos=d.todos||todos;}
+    if(habitsRes.ok){const d=await habitsRes.json();habits=d.habits||habits;}
+    if(goalsRes.ok){const d=await goalsRes.json();weeklyGoals=d.weekly||weeklyGoals;monthlyGoals=d.monthly||monthlyGoals;}
+  } catch(e){ /* Backend not ready, using mock data */ }
+  renderTodos();renderHabits();renderGoals();updateChart();
+}
+
+// ── Todos ──
+function renderTodos(){
+  const tb=document.getElementById('todoBody');
+  if(!todos.length){tb.innerHTML='<tr><td colspan="4" class="empty-state">No tasks yet. Add your first task!</td></tr>';return;}
+  tb.innerHTML=todos.map(t=>`
+    <tr class="${t.done?'done':''}">
+      <td><label style="display:flex;align-items:center;gap:.5rem;cursor:pointer;">
+        <input type="checkbox" ${t.done?'checked':''} onchange="toggleTodo(${t.id})" style="accent-color:var(--accent);width:14px;height:14px;">
+        <span class="task-name">${t.name}</span>
+      </label></td>
+      <td style="color:var(--text-muted);font-size:.78rem;">${t.time||'—'}</td>
+      <td><span class="badge badge-${t.priority}">${t.priority[0].toUpperCase()+t.priority.slice(1)}</span></td>
+      <td><div style="display:flex;gap:.15rem;">
+        <button class="action-btn" onclick="editItem('todo',${t.id})">✏️</button>
+        <button class="action-btn" onclick="removeItem('todo',${t.id})">🗑️</button>
+      </div></td>
+    </tr>`).join('');
+}
+function toggleTodo(id){
+  const t=todos.find(x=>x.id===id);if(!t)return;
+  t.done=!t.done;
+  const pts=({high:10,medium:7,low:4})[t.priority]||4;
+  if(t.done){addPoints(pts);todayPts+=pts;showToast('Task completed! 🎉');}
+  else{addPoints(-pts);todayPts=Math.max(0,todayPts-pts);}
+  fetch(API+'/todos/'+id+'/toggle',{method:'PATCH',headers:{'Authorization':'Bearer '+getToken()}}).catch(()=>{});
+  renderTodos();updateChart();checkStreakAuto();
+}
+function removeItem(type,id){
+  if(type==='todo'){
+    const t=todos.find(x=>x.id===id);
+    if(t&&t.done)addPoints(-({high:10,medium:7,low:4})[t.priority]||0);
+    todos=todos.filter(x=>x.id!==id);
+    fetch(API+'/todos/'+id,{method:'DELETE',headers:{'Authorization':'Bearer '+getToken()}}).catch(()=>{});
+    renderTodos();
+  } else if(type==='habit'){
+    const h=habits.find(x=>x.id===id);
+    if(h&&h.done)addPoints(-2);
+    habits=habits.filter(x=>x.id!==id);
+    fetch(API+'/habits/'+id,{method:'DELETE',headers:{'Authorization':'Bearer '+getToken()}}).catch(()=>{});
+    renderHabits();
+  } else if(type==='goal_weekly'||type==='goal_monthly'){
+    const g=(type==='goal_weekly'?weeklyGoals:monthlyGoals).find(x=>x.id===id);
+    if(g&&g.done)addPoints(-13);
+    if(type==='goal_weekly')weeklyGoals=weeklyGoals.filter(x=>x.id!==id);
+    else monthlyGoals=monthlyGoals.filter(x=>x.id!==id);
+    fetch(API+'/goals/'+id,{method:'DELETE',headers:{'Authorization':'Bearer '+getToken()}}).catch(()=>{});
+    renderGoals();
+  }
+  updateChart();
+}
+
+// ── Habits ──
+function renderHabits(){
+  const el=document.getElementById('habitsList');
+  if(!habits.length){el.innerHTML='<div class="empty-state">No habits yet</div>';return;}
+  el.innerHTML=habits.map(h=>`
+    <div class="habit-item ${h.done?'done':''}">
+      <input type="checkbox" ${h.done?'checked':''} onchange="toggleHabit(${h.id})">
+      <span class="habit-lbl" style="flex:1;">${h.name}</span>
+      ${h.target?`<span class="habit-prog">${h.current}/${h.target}</span>`:''}
+      <div class="item-actions">
+        <button class="action-btn" onclick="editItem('habit',${h.id})">✏️</button>
+        <button class="action-btn" onclick="removeItem('habit',${h.id})">🗑️</button>
+      </div>
+    </div>`).join('');
+}
+function toggleHabit(id){
+  const h=habits.find(x=>x.id===id);if(!h)return;
+  h.done=!h.done;
+  if(h.done){addPoints(2);todayPts+=2;showToast('Habit done ✅');}
+  else{addPoints(-2);todayPts=Math.max(0,todayPts-2);}
+  fetch(API+'/habits/'+id+'/toggle',{method:'PATCH',headers:{'Authorization':'Bearer '+getToken()}}).catch(()=>{});
+  renderHabits();updateChart();checkStreakAuto();
+}
+
+// ── Goals ──
+function renderGoals(){
+  const el=document.getElementById('goalsList');
+  const mkGoal=(g,type)=>`
+    <div class="goal-item ${g.done?'done':''}">
+      <input type="checkbox" ${g.done?'checked':''} onchange="toggleGoal('${type}',${g.id})" style="accent-color:var(--blue);">
+      <span class="goal-lbl" style="flex:1;">${g.name}</span>
+      <div class="item-actions">
+        <button class="action-btn" onclick="editItem('goal_${type}',${g.id})">✏️</button>
+        <button class="action-btn" onclick="removeItem('goal_${type}',${g.id})">🗑️</button>
+      </div>
+    </div>`;
+  el.innerHTML=`<div class="goal-section-lbl">Weekly</div>${weeklyGoals.map(g=>mkGoal(g,'weekly')).join('')||'<div class="empty-state">No weekly goals</div>'}
+    <div class="goal-section-lbl">Monthly</div>${monthlyGoals.map(g=>mkGoal(g,'monthly')).join('')||'<div class="empty-state">No monthly goals</div>'}`;
+}
+function toggleGoal(type,id){
+  const arr=type==='weekly'?weeklyGoals:monthlyGoals;
+  const g=arr.find(x=>x.id===id);if(!g)return;
+  g.done=!g.done;
+  if(g.done){addPoints(13);todayPts+=13;showToast('Goal achieved! 🏆');}
+  else{addPoints(-13);todayPts=Math.max(0,todayPts-13);}
+  fetch(API+'/goals/'+id+'/toggle',{method:'PATCH',headers:{'Authorization':'Bearer '+getToken()}}).catch(()=>{});
+  renderGoals();updateChart();checkStreakAuto();
+}
+
+// ── Streak auto-detect ──
+function checkStreakAuto(){
+  const allT=!todos.length||todos.every(t=>t.done);
+  const allH=!habits.length||habits.every(h=>h.done);
+  if(allT&&allH&&(todos.length||habits.length)){
+    const today=new Date().toDateString();
+    if(localStorage.getItem('wa_last_streak_day')!==today){
+      localStorage.setItem('wa_last_streak_day',today);
+      incrementStreak();
+      const d=new Date().getDate();
+      localStorage.setItem('wa_cal_'+d,'fire');
+      renderCal();
+      showToast('🔥 Daily streak! Keep it up!');
+    }
+  }
+}
+
+// ── Chart ──
+function updateChart(){
+  const dT=todos.filter(t=>t.done).length,tT=todos.length;
+  const dH=habits.filter(h=>h.done).length,tH=habits.length;
+  const dG=[...weeklyGoals,...monthlyGoals].filter(g=>g.done).length,tG=weeklyGoals.length+monthlyGoals.length;
+  document.getElementById('statTodo').textContent=dT;
+  document.getElementById('statHabit').textContent=dH;
+  document.getElementById('statGoal').textContent=dG;
+  document.getElementById('statPts').textContent=todayPts;
+  const maxV=Math.max(tT,tH,tG,1);
+  const bars=document.getElementById('chartBars');
+  const data=[{v:dT,c:'#22c55e'},{v:tT-dT,c:'#d1d5db'},{v:dH,c:'#3b82f6'},{v:tH-dH,c:'#d1d5db'},{v:dG,c:'#f59e0b'},{v:tG-dG,c:'#d1d5db'}];
+  bars.innerHTML=data.map(d=>`<div class="bar-col"><div class="bar" style="height:${Math.max((d.v/maxV)*75,3)}px;background:${d.c};"></div><div class="bar-lbl">${d.v}</div></div>`).join('');
+}
+
+// ── Edit ──
+function editItem(type,id){
+  editingId=id;
+  let item;
+  if(type==='todo')item=todos.find(x=>x.id===id);
+  else if(type==='habit')item=habits.find(x=>x.id===id);
+  else if(type==='goal_weekly')item=weeklyGoals.find(x=>x.id===id);
+  else if(type==='goal_monthly')item=monthlyGoals.find(x=>x.id===id);
+  if(!item)return;
+  openModal(type.startsWith('goal')?'goal':type,item);
+}
+
+// ── Modal ──
+function openModal(type,existing=null){
+  modalType=type;editingId=existing?existing.id:null;
+  document.getElementById('modalTitle').textContent=(editingId?'Edit ':'Add ')+(type==='todo'?'Task':type==='habit'?'Habit':'Goal');
+  document.getElementById('modalName').value=existing?existing.name:'';
+  let extras='';
+  if(type==='todo'){
+    extras=`<div class="form-group"><label>Time</label><input type="time" id="modalTime" value="${existing?.time||''}"></div>
+    <div class="form-group"><label>Priority</label><select id="modalPriority">
+      <option value="high" ${existing?.priority==='high'?'selected':''}>High</option>
+      <option value="medium" ${existing?.priority==='medium'?'selected':''}>Medium</option>
+      <option value="low" ${!existing||existing?.priority==='low'?'selected':''}>Low</option>
+    </select></div>`;
+  } else if(type==='habit'){
+    extras=`<div class="form-group"><label>Target (optional)</label><input type="number" id="modalTarget" min="1" value="${existing?.target||''}" placeholder="e.g. 8"></div>
+    <div class="form-group"><label>Current Progress</label><input type="number" id="modalCurrent" min="0" value="${existing?.current||0}"></div>`;
+  } else {
+    extras=`<div class="form-group"><label>Type</label><select id="modalGoalType"><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></div>`;
+  }
+  document.getElementById('modalExtras').innerHTML=extras;
+  document.getElementById('modal').classList.add('open');
+  setTimeout(()=>document.getElementById('modalName').focus(),80);
+}
+function closeModal(){document.getElementById('modal').classList.remove('open');editingId=null;}
+
+// submitModal is intentionally synchronous so Save always works instantly.
+// fetch() calls are fire-and-forget (backend sync) and never block the UI.
+function submitModal(){
+  const name=document.getElementById('modalName').value.trim();
+  if(!name){showToast('Please enter a name','error');return;}
+
+  if(modalType==='todo'){
+    const time=document.getElementById('modalTime')?document.getElementById('modalTime').value:'';
+    const priority=document.getElementById('modalPriority')?document.getElementById('modalPriority').value:'low';
+    if(editingId){
+      const t=todos.find(x=>x.id===editingId);
+      if(t){t.name=name;t.time=time;t.priority=priority;}
+      // fire-and-forget to backend
+      fetch(API+'/todos/'+editingId,{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+getToken()},body:JSON.stringify({name,time,priority})}).catch(()=>{});
+    } else {
+      const newT={id:nextId++,name,time,priority,done:false};
+      todos.push(newT);
+      // fire-and-forget to backend
+      fetch(API+'/todos',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+getToken()},body:JSON.stringify({name,time,priority})}).catch(()=>{});
+    }
+    renderTodos();
+
+  } else if(modalType==='habit'){
+    const target=parseInt(document.getElementById('modalTarget')?document.getElementById('modalTarget').value:0)||0;
+    const current=parseInt(document.getElementById('modalCurrent')?document.getElementById('modalCurrent').value:0)||0;
+    if(editingId){
+      const h=habits.find(x=>x.id===editingId);
+      if(h){h.name=name;h.target=target;h.current=current;}
+      fetch(API+'/habits/'+editingId,{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+getToken()},body:JSON.stringify({name,target,current})}).catch(()=>{});
+    } else {
+      const newH={id:nextId++,name,target,current,done:false};
+      habits.push(newH);
+      fetch(API+'/habits',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+getToken()},body:JSON.stringify({name,target,current})}).catch(()=>{});
+    }
+    renderHabits();
+
+  } else {
+    const gtypeEl=document.getElementById('modalGoalType');
+    const gtype=gtypeEl?gtypeEl.value:'weekly';
+    if(editingId){
+      const inWeekly=weeklyGoals.find(x=>x.id===editingId);
+      const g=inWeekly||(monthlyGoals.find(x=>x.id===editingId));
+      if(g)g.name=name;
+      fetch(API+'/goals/'+editingId,{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+getToken()},body:JSON.stringify({name})}).catch(()=>{});
+    } else {
+      const newG={id:nextId++,name,done:false};
+      if(gtype==='weekly')weeklyGoals.push(newG);
+      else monthlyGoals.push(newG);
+      fetch(API+'/goals',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+getToken()},body:JSON.stringify({name,type:gtype})}).catch(()=>{});
+    }
+    renderGoals();
+  }
+
+  updateChart();
+  closeModal();
+  showToast('Saved ✅');
+}
+
+// ── Notes ──
+function saveNote(){
+  const val=document.getElementById('notesEdit').value.trim();
+  if(val)savedNote='"'+val+'"';
+  document.getElementById('notesText').textContent=savedNote;
+  cancelNote();
+  fetch(API+'/users/note',{method:'PATCH',headers:{'Content-Type':'application/json','Authorization':'Bearer '+getToken()},body:JSON.stringify({note:val})}).catch(()=>{});
+  showToast('Note saved ✅');
+}
+function toggleNoteEdit(){
+  const ed=document.getElementById('notesEdit');const row=document.getElementById('noteSaveRow');const txt=document.getElementById('notesText');
+  ed.value=savedNote.replace(/^"|"$/g,'');txt.style.display='none';ed.classList.add('show');row.style.display='block';ed.focus();
+}
+function cancelNote(){
+  document.getElementById('notesText').style.display='block';
+  document.getElementById('notesEdit').classList.remove('show');
+  document.getElementById('noteSaveRow').style.display='none';
+}
+
+// ── Calendar ──
+let calY=new Date().getFullYear(),calM=new Date().getMonth();
+const MONTHS=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+const DAYS_L=['M','T','W','T','F','S','S'];
+function renderCal(){
+  document.getElementById('calTitle').textContent=MONTHS[calM]+' '+calY;
+  document.getElementById('calLabels').innerHTML=DAYS_L.map(d=>`<div class="cal-day-lbl">${d}</div>`).join('');
+  const first=new Date(calY,calM,1).getDay(),offset=first===0?6:first-1;
+  const total=new Date(calY,calM+1,0).getDate();
+  const today=new Date();let html='';
+  for(let i=0;i<offset;i++)html+='<div></div>';
+  for(let d=1;d<=total;d++){
+    const isToday=calY===today.getFullYear()&&calM===today.getMonth()&&d===today.getDate();
+    const stored=localStorage.getItem('wa_cal_'+d);
+    let cls='cal-day';
+    if(stored==='fire')cls+=' fire';
+    if(isToday)cls+=' today';
+    html+=`<div class="${cls}">${stored==='fire'?'🔥':d}</div>`;
+  }
+  document.getElementById('calDays').innerHTML=html;
+}
+function prevMonth(){calM--;if(calM<0){calM=11;calY--;}renderCal();}
+function nextMonth(){calM++;if(calM>11){calM=0;calY++;}renderCal();}
+
+// ── Init profile display ──
+function initProfile(){
+  const u=getUser();
+  if(u){
+    document.getElementById('profileName').textContent=u.firstName||u.name||'User';
+    document.getElementById('ptsDisplay').textContent=(u.points||0).toLocaleString()+' pts';
+    document.getElementById('medalsRow').textContent=(u.badges||[]).slice(0,3).join('')||'—';
+    if(u.avatar)document.getElementById('avatarCircle').innerHTML=`<img src="${u.avatar}">`;
+  }
+}
+
+initProfile();renderCal();loadAll();
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();if(e.key==='Enter'&&document.getElementById('modal').classList.contains('open'))submitModal();});
+</script>
+</body>
+</html>
