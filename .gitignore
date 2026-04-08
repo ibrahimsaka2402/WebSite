@@ -1,0 +1,9 @@
+# Yoksayılacak Node.js Modülleri (Burası çok ağır olduğu için GitHub'a atılmaz)
+backend/node_modules/
+node_modules/
+
+# Ortam değişkenleri
+.env
+
+# MacOS sistem dosyaları
+.DS_Store
