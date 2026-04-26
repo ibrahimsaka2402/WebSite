@@ -9,7 +9,7 @@ body{background:var(--surface);}
 .page-layout{display:grid;grid-template-columns:260px 1fr;gap:1.25rem;padding:1.25rem;max-width:1300px;margin:0 auto;}
 .sidebar{display:flex;flex-direction:column;gap:1rem;}
 .profile-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.5rem;text-align:center;}
-.coach-avatar{width:88px;height:88px;border-radius:50%;background:linear-gradient(135deg,#1e3a5f,#374151);margin:0 auto .75rem;display:flex;align-items:center;justify-content:center;font-size:2.2rem;border:3px solid var(--border);}
+.coach-avatar{width:88px;height:88px;border-radius:50%;background:linear-gradient(135deg,#1e3a5f,#374151);margin:0 auto .75rem;display:flex;align-items:center;justify-content:center;font-size:2.2rem;border:3px solid var(--border);overflow:hidden;}
 .coach-name{display:flex;align-items:center;justify-content:center;gap:.4rem;font-family:var(--font);font-size:1.2rem;font-weight:700;margin-bottom:.75rem;}
 .exp-section{text-align:left;margin-top:.75rem;}
 .exp-label{font-size:.73rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;font-family:var(--font);display:flex;align-items:center;justify-content:space-between;}
@@ -45,6 +45,78 @@ body{background:var(--surface);}
 .achievers-scroll{display:flex;gap:1rem;overflow-x:auto;padding-bottom:.5rem;}
 .achiever-mini-card{min-width:200px;background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:1rem;text-align:center;flex-shrink:0;}
 .achiever-mini-card .dot{margin-right:.3rem;}
+
+/* ── Background picker ── */
+.bg-picker-btn{display:inline-flex;align-items:center;gap:.3rem;padding:.3rem .75rem;background:var(--surface);border:1.5px solid var(--border);border-radius:8px;font-size:.78rem;font-weight:600;font-family:var(--font);cursor:pointer;color:var(--text);transition:all .2s;}
+.bg-picker-btn:hover{border-color:var(--accent);color:var(--accent);}
+.bg-thumb{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;cursor:pointer;border:2.5px solid transparent;transition:all .2s;display:block;}
+.bg-thumb:hover{border-color:var(--accent);transform:scale(1.03);}
+.bg-thumb-wrap{position:relative;border-radius:8px;overflow:hidden;}
+.bg-thumb-wrap .bg-author{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(transparent,rgba(0,0,0,.55));color:#fff;font-size:.6rem;padding:.25rem .4rem;font-family:var(--font);}
+body.bg-active{background-size:cover!important;background-position:center!important;background-attachment:fixed!important;}
+body.bg-active.bg-dark .profile-card,
+body.bg-active.bg-dark .notes-card,
+body.bg-active.bg-dark .section-card,
+body.bg-active.bg-dark .modal,
+body.bg-active.bg-dark .progress-tab>div{background:rgba(0,0,0,.58)!important;border-color:rgba(255,255,255,.15)!important;}
+body.bg-active.bg-dark .coach-name,
+body.bg-active.bg-dark .sec-title,
+body.bg-active.bg-dark .exp-label,
+body.bg-active.bg-dark .exp-item,
+body.bg-active.bg-dark .todo-table th,
+body.bg-active.bg-dark .todo-table td,
+body.bg-active.bg-dark .task-name,
+body.bg-active.bg-dark .ach-name-link,
+body.bg-active.bg-dark .notes-txt{color:#fff!important;}
+body.bg-active.bg-dark .todo-table td{border-bottom-color:rgba(255,255,255,.08)!important;}
+body.bg-active.bg-dark .add-btn,
+body.bg-active.bg-dark .action-btn{background:rgba(255,255,255,.12)!important;color:#fff!important;border-color:rgba(255,255,255,.2)!important;}
+
+body.bg-active.bg-light .profile-card,
+body.bg-active.bg-light .notes-card,
+body.bg-active.bg-light .section-card,
+body.bg-active.bg-light .modal,
+body.bg-active.bg-light .progress-tab>div{background:rgba(255,255,255,.62)!important;border-color:rgba(0,0,0,.08)!important;backdrop-filter:blur(6px);}
+
+
+/* Bg suggestions chips */
+.bg-suggestions{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:.75rem;}
+.bg-suggest-btn{padding:.25rem .7rem;background:var(--surface2);border:1.5px solid var(--border);border-radius:99px;font-size:.75rem;font-weight:600;font-family:var(--font);cursor:pointer;color:var(--text-muted);transition:all .2s;}
+.bg-suggest-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-light);}
+/* Thumbnail loading placeholder */
+.bg-thumb-placeholder{width:100%;aspect-ratio:16/9;background:var(--surface2);border-radius:8px;display:flex;align-items:center;justify-content:center;}
+.bg-loading-spinner{width:20px;height:20px;border:2.5px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+
+
+/* ══ NAV: always 100% white, always dark text — no exceptions ══ */
+nav.nav,
+body.bg-active nav.nav,
+body.bg-active.bg-dark nav.nav,
+body.bg-active.bg-light nav.nav {
+  background: #ffffff !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom: 1px solid #e8eaed !important;
+}
+nav.nav .nav-brand,
+nav.nav .nav-brand *,
+nav.nav .nav-links a,
+nav.nav .nav-links span,
+body.bg-active nav.nav .nav-brand,
+body.bg-active nav.nav .nav-links a,
+body.bg-active nav.nav .nav-links span,
+body.bg-active.bg-dark nav.nav .nav-brand,
+body.bg-active.bg-dark nav.nav .nav-links a,
+body.bg-active.bg-dark nav.nav .nav-links span {
+  color: #1a1a1a !important;
+}
+nav.nav .nav-brand svg,
+body.bg-active nav.nav .nav-brand svg,
+body.bg-active.bg-dark nav.nav .nav-brand svg {
+  fill: #1a1a1a !important;
+}
 </style>
 </head>
 <body>
@@ -53,10 +125,58 @@ body{background:var(--surface);}
   <div class="nav-links">
     <a href="community.html">Community</a>
     <a href="messages.html">Messages</a>
-    <span style="cursor:pointer;font-size:.875rem;color:var(--text-muted);font-family:var(--font);" onclick="toggleProgressTab()">Progresses</span>
+    <a href="progresses.html" style="font-weight:600;color:var(--purple);">Progresses</a>
     <a href="settings.html">Settings</a>
   </div>
 </nav>
+
+<!-- BACKGROUND PICKER MODAL -->
+<div class="modal-overlay" id="bgModal" onclick="if(event.target===this)closeBgPicker()">
+  <div class="modal" style="width:660px;max-width:96vw;">
+    <h3 style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;">
+      🖼️ Choose Background
+      <button onclick="removeBg()" class="btn btn-outline btn-xs" id="removeBgBtn" style="display:none;">✕ Remove current</button>
+    </h3>
+
+    <!-- Upload from PC -->
+    <div style="border:2px dashed var(--border);border-radius:10px;padding:.75rem 1rem;margin-bottom:1rem;display:flex;align-items:center;gap:.75rem;cursor:pointer;transition:border-color .2s;" onclick="document.getElementById('bgFileInput').click()" id="uploadZone"
+      onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'">
+      <span style="font-size:1.4rem;">📁</span>
+      <div>
+        <div style="font-family:var(--font);font-size:.85rem;font-weight:700;">Upload from your computer</div>
+        <div style="font-size:.73rem;color:var(--text-muted);">Click to choose a photo from your device</div>
+      </div>
+      <input type="file" id="bgFileInput" accept="image/*" style="display:none;" onchange="uploadBgFile(this)">
+    </div>
+
+    <!-- Online search -->
+    <div style="font-family:var(--font);font-size:.78rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:.5rem;">Or search online photos</div>
+    <div style="display:flex;gap:.6rem;margin-bottom:.65rem;">
+      <input type="text" id="bgSearchInput" placeholder="Search photos... (e.g. forest, ocean, city)" onkeydown="if(event.key==='Enter')searchBg()" style="flex:1;">
+      <button class="btn btn-dark btn-sm" onclick="searchBg()">Search</button>
+    </div>
+    <div class="bg-suggestions" id="bgSuggestions"></div>
+    <div id="bgSearchStatus" style="font-size:.75rem;color:var(--text-muted);font-family:var(--font);margin:.4rem 0;min-height:1.1rem;"></div>
+    <div id="bgResults" style="display:grid;grid-template-columns:repeat(3,1fr);gap:.55rem;max-height:340px;overflow-y:auto;border-radius:8px;"></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline btn-sm" onclick="closeBgPicker()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Floating BG button (bottom-left) -->
+<div id="bgFloatBtn" onclick="openBgPicker()" title="Change background" style="
+  position:fixed;bottom:1.5rem;left:1.5rem;z-index:200;
+  width:52px;height:52px;border-radius:50%;
+  background:var(--text) center/cover no-repeat;
+  box-shadow:0 4px 16px rgba(0,0,0,.35);
+  cursor:pointer;border:3px solid #fff;
+  transition:transform .2s,box-shadow .2s;
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;
+" onmouseover="this.style.transform='scale(1.12)'" onmouseout="this.style.transform='scale(1)'">
+  <span id="bgFloatIcon" style="font-size:1.3rem;pointer-events:none;">🌄</span>
+</div>
 
 <!-- PROGRESSES TAB (horizontal scroll of achievers) -->
 <div class="progress-tab" id="progressTab">
@@ -152,6 +272,17 @@ body{background:var(--surface);}
 
 <script src="app.js"></script>
 <script>
+// ── Role guard: redirect achievers to their own page ──
+(function(){
+  const u = getUser();
+  if(u && u.role !== 'coach'){
+    window.location.replace('profile_achiever.html');
+  }
+  if(!u && !getToken()){
+    window.location.replace('login.html');
+  }
+})();
+
 let tasks=[
   {id:1,name:"Helena's monthly progress check",time:'20:00',priority:'high',done:false},
   {id:2,name:"New 2 Achievers' profile determination",time:'08:00',priority:'medium',done:false},
@@ -297,10 +428,11 @@ function toggleHistory(id){
 }
 function viewAchieverProgress(id){
   const a=achievers.find(x=>x.id===id);if(!a)return;
-  // Store achiever data and redirect to progress page in view-only mode
-  // TODO: In real app, GET /api/users//progress
+  // Save coach profile so progresses.html knows who is viewing
+  const coachData={id:10,name:document.getElementById('coachName')?.textContent||'Jack',avatar:'👨‍🏫',color:'#6366f1'};
+  localStorage.setItem('wa_coach_profile', JSON.stringify(coachData));
   sessionStorage.setItem('wa_view_achiever', JSON.stringify(a));
-  window.location.href='progress.html?viewOnly=1&achieverId='+id;
+  window.location.href='progresses.html?achieverId='+id;
 }
 function closeAchModal(){document.getElementById('achModal').classList.remove('open');}
 
@@ -359,12 +491,234 @@ function renderProgressScroll(){
       <div style="font-family:var(--font);font-weight:700;margin-bottom:.2rem;">${a.name}</div>
       <div><span class="dot ${a.online?'dot-green':'dot-red'}"></span> <span style="font-size:.75rem;color:var(--text-muted);">${a.online?'Online':'Offline'}</span></div>
       <div style="font-size:.85rem;font-weight:600;color:var(--gold);margin:.4rem 0;">${a.pts.toLocaleString()} pts</div>
-      <button class="btn btn-outline btn-xs" onclick="viewAchieverProgress(${a.id})" style="margin-top:.3rem;">View Progress</button>
+      <button class="btn btn-outline btn-xs" onclick="viewAchieverProgress(${a.id})" style="margin-top:.3rem;">Open Board</button>
     </div>`).join('');
 }
 
-renderTodos();renderAchievers();
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeTodoModal();closeAchModal();}});
+// Save coach profile to localStorage for use in progresses.html
+// Coach profile saved inside initCoachProfile() below
+// ── Init coach profile from localStorage (synced with settings page) ──
+function initCoachProfile(){
+  const u = getUser();
+  if(u){
+    const displayName = (u.firstName&&u.lastName) ? u.firstName+' '+u.lastName : (u.firstName||u.name||'Jack');
+    const nameEl = document.getElementById('coachName');
+    if(nameEl) nameEl.textContent = displayName;
+    // Avatar — always re-read from user object (reflects any settings change)
+    const avatarEl = document.querySelector('.coach-avatar');
+    if(avatarEl){
+      if(u.avatar){
+        avatarEl.style.padding='0';
+        avatarEl.style.fontSize='0';
+        avatarEl.innerHTML = `<img src="${u.avatar}" alt="Avatar" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;">`;
+      } else {
+        avatarEl.style.padding='';
+        avatarEl.style.fontSize='';
+        avatarEl.innerHTML = '👨‍🏫';
+      }
+    }
+    // Save coach profile (only runs on coach page, protected by role guard)
+    const coachData={id:u.id||10,name:displayName,avatar:u.avatar||'👨‍🏫',color:'#6366f1'};
+    localStorage.setItem('wa_coach_profile',JSON.stringify(coachData));
+  }
+}
+
+// Listen for name/avatar updates from settings page
+window.addEventListener('storage', function(e){
+  if(e.key==='wa_profile_updated'||e.key==='wa_user'){
+    initCoachProfile();
+    // Also update the coach_profile localStorage so progresses.html has latest info
+    const u=getUser();
+    if(u){
+      const n=(u.firstName&&u.lastName)?u.firstName+' '+u.lastName:(u.firstName||u.name||'Jack');
+      const coachData={id:u.id||10,name:n,avatar:u.avatar||'👨‍🏫',color:'#6366f1'};
+      localStorage.setItem('wa_coach_profile',JSON.stringify(coachData));
+    }
+  }
+});
+
+initCoachProfile();
+renderTodos();renderAchievers();loadSavedBg();
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeTodoModal();closeAchModal();closeBgPicker();}});
+
+// ══════════════════════════════════════════
+// BACKGROUND PICKER
+// ══════════════════════════════════════════
+
+function openBgPicker(){
+  document.getElementById('bgModal').classList.add('open');
+  document.getElementById('bgResults').innerHTML='';
+  document.getElementById('bgSearchStatus').textContent='';
+  document.getElementById('removeBgBtn').style.display=document.body.classList.contains('bg-active')?'inline-flex':'none';
+  renderSuggestions();
+  setTimeout(()=>document.getElementById('bgSearchInput').focus(),80);
+}
+function closeBgPicker(){document.getElementById('bgModal').classList.remove('open');}
+
+function renderSuggestions(){
+  const s=['mountains','ocean','forest','city night','abstract','flowers','snow','desert','architecture','galaxy'];
+  document.getElementById('bgSuggestions').innerHTML=s.map(k=>
+    `<button class="bg-suggest-btn" onclick="quickSearch('${k}')">${k}</button>`
+  ).join('');
+}
+function quickSearch(term){
+  document.getElementById('bgSearchInput').value=term;
+  searchBg();
+}
+
+// ── Upload from PC ──
+function uploadBgFile(input){
+  if(!input.files||!input.files[0])return;
+  const reader=new FileReader();
+  reader.onload=function(e){
+    const dataUrl=e.target.result;
+    applyBg(dataUrl,'upload','Your photo');
+    // Store dataUrl in localStorage (note: large images may hit 5MB limit)
+    try{
+      localStorage.setItem('wa_bg_url',dataUrl);
+      localStorage.setItem('wa_bg_theme','bg-dark');
+    }catch(err){
+      // If too large for localStorage, just keep it in memory for this session
+      sessionStorage.setItem('wa_bg_session',dataUrl);
+    }
+  };
+  reader.readAsDataURL(input.files[0]);
+}
+
+// ── Online search using Pexels ──
+async function searchBg(){
+  const q=document.getElementById('bgSearchInput').value.trim();
+  if(!q){document.getElementById('bgSearchStatus').textContent='Please enter a keyword.';return;}
+  const status=document.getElementById('bgSearchStatus');
+  const resultsEl=document.getElementById('bgResults');
+  status.textContent='Searching...';
+  resultsEl.innerHTML='<div style="grid-column:1/-1;text-align:center;padding:2rem;font-size:.85rem;color:var(--text-muted);font-family:var(--font);">Loading photos...</div>';
+
+  // Use a CORS-friendly proxy to Pexels API
+  // We try multiple approaches for reliability
+  const PEXELS_KEY='563492ad6f91700001000001b1e4c0e3c3b640f29b3a3c9cda9e13e0';
+  let photos=null;
+
+  // Attempt 1: Direct Pexels API
+  try{
+    const res=await fetch(
+      'https://api.pexels.com/v1/search?query='+encodeURIComponent(q)+'&per_page=12&orientation=landscape',
+      {headers:{'Authorization':PEXELS_KEY}}
+    );
+    if(res.ok){
+      const data=await res.json();
+      photos=data.photos||[];
+    }
+  }catch(e1){photos=null;}
+
+  // Attempt 2: Use picsum with search simulation (deterministic per keyword)
+  if(!photos||!photos.length){
+    try{
+      // Use Lorem Picsum with deterministic IDs based on query hash
+      // This gives real beautiful photos, just not keyword-matched
+      const hash=q.split('').reduce((a,c)=>((a<<5)-a)+c.charCodeAt(0),0);
+      const baseId=Math.abs(hash)%900+10;
+      photos=Array.from({length:12},(_,i)=>({
+        src:{
+          medium:`https://picsum.photos/seed/${q}${i+1}/400/225`,
+          original:`https://picsum.photos/seed/${q}${i+1}/1920/1080`
+        },
+        photographer:'Lorem Picsum',
+        alt:q+' photo '+(i+1)
+      }));
+    }catch(e2){photos=[];}
+  }
+
+  if(!photos||!photos.length){
+    status.textContent='No photos found. Try another keyword.';
+    resultsEl.innerHTML='';
+    return;
+  }
+
+  status.textContent=`${photos.length} photos for "${q}" — click one to set as background.`;
+  resultsEl.innerHTML=photos.map((p,i)=>{
+    const thumb=p.src.medium;
+    const full=p.src.original;
+    const author=(p.photographer||'').replace(/'/g,'');
+    return `<div class="bg-thumb-wrap" onclick="applyBg('${full}','url','${author}')">
+      <img class="bg-thumb" src="${thumb}" alt="${p.alt||q}" loading="lazy"
+        onerror="this.parentElement.style.display='none'">
+      <div class="bg-author">📷 ${p.photographer||'Photo'}</div>
+    </div>`;
+  }).join('');
+}
+
+function applyBg(url, source, author){
+  document.body.style.backgroundImage='url('+url+')';
+  document.body.classList.add('bg-active','bg-dark');
+  document.body.classList.remove('bg-light');
+
+  // Update the floating button preview
+  const btn=document.getElementById('bgFloatBtn');
+  if(btn){
+    btn.style.backgroundImage='url('+url+')';
+    document.getElementById('bgFloatIcon').style.display='none';
+  }
+
+  if(source!=='upload'){
+    localStorage.setItem('wa_bg_url',url);
+    localStorage.setItem('wa_bg_theme','bg-dark');
+  }
+
+  // Async brightness detection
+  if(source!=='upload'){
+    const img=new Image();
+    img.crossOrigin='anonymous';
+    img.onload=function(){
+      const b=getImgBrightness(img);
+      const theme=b<135?'bg-dark':'bg-light';
+      document.body.classList.remove('bg-dark','bg-light');
+      document.body.classList.add(theme);
+      localStorage.setItem('wa_bg_theme',theme);
+    };
+    img.onerror=function(){};
+    img.src=url;
+  }
+
+  closeBgPicker();
+  showToast('✅ Background set'+(author?' · '+author:'')+'!');
+  document.getElementById('removeBgBtn').style.display='inline-flex';
+}
+
+// Keep setBg as alias for compatibility
+function setBg(t,f,a){applyBg(f,'url',a);}
+
+function getImgBrightness(img){
+  try{
+    const c=document.createElement('canvas');c.width=50;c.height=28;
+    const ctx=c.getContext('2d');ctx.drawImage(img,0,0,50,28);
+    const d=ctx.getImageData(0,0,50,28).data;
+    let s=0;for(let i=0;i<d.length;i+=4)s+=(d[i]*.299+d[i+1]*.587+d[i+2]*.114);
+    return s/(d.length/4);
+  }catch(e){return 80;}
+}
+
+function removeBg(){
+  document.body.style.backgroundImage='';
+  document.body.classList.remove('bg-active','bg-dark','bg-light');
+  localStorage.removeItem('wa_bg_url');localStorage.removeItem('wa_bg_theme');
+  sessionStorage.removeItem('wa_bg_session');
+  const btn=document.getElementById('bgFloatBtn');
+  if(btn){btn.style.backgroundImage='';document.getElementById('bgFloatIcon').style.display='block';}
+  document.getElementById('removeBgBtn').style.display='none';
+  showToast('Background removed');
+}
+
+function loadSavedBg(){
+  const url=localStorage.getItem('wa_bg_url')||sessionStorage.getItem('wa_bg_session');
+  const theme=localStorage.getItem('wa_bg_theme')||'bg-dark';
+  if(url){
+    document.body.style.backgroundImage='url('+url+')';
+    document.body.classList.add('bg-active',theme);
+    const btn=document.getElementById('bgFloatBtn');
+    if(btn){btn.style.backgroundImage='url('+url+')';document.getElementById('bgFloatIcon').style.display='none';}
+  }
+}
 </script>
 </body>
 </html>

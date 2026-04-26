@@ -20,7 +20,7 @@ const JWT_SECRET = 'super_secret_weachieve_key_123'; // Gerçek projelerde ortam
 const pool = mysql.createPool({
     host: 'localhost',
     user: 'root',
-    password: '',
+    password: '86529674Comp.',
     database: 'weachieve_db',
     waitForConnections: true,
     connectionLimit: 10,
@@ -198,4 +198,18 @@ app.post('/api/auth/reset-password', async (req, res) => {
 app.listen(PORT, () => {
     console.log(`Sunucu http://localhost:${PORT} üzerinde çalışıyor.`);
     console.log(`MySQL veritabanına bağlanılmaya çalışılıyor... Lütfen veritabanınızın açık olduğundan emin olun.`);
+});
+// routes/ai.js
+const Anthropic = require('@anthropic-ai/sdk');
+const client = new Anthropic(); // uses ANTHROPIC_API_KEY env variable
+
+router.post('/chat', authMiddleware, async (req, res) => {
+  const { messages, system } = req.body;
+  const response = await client.messages.create({
+    model: 'claude-sonnet-4-20250514',
+    max_tokens: 1000,
+    system,
+    messages
+  });
+  res.json({ content: response.content });
 });

@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WeAchieve – Achiever Progresses</title>
+<link rel="stylesheet" href="style.css">
+<style>
+body{background:var(--surface);}
+/* Nav always white */
+nav.nav,body.bg-active nav.nav,body.bg-active.bg-dark nav.nav{background:#ffffff!important;backdrop-filter:none!important;border-bottom:1px solid #e8eaed!important;}
+nav.nav .nav-brand,nav.nav .nav-brand *,nav.nav .nav-links a{color:#1a1a1a!important;}
+nav.nav .nav-brand svg{fill:#1a1a1a!important;}
+
+/* Page */
+.page-header{max-width:1400px;margin:0 auto;padding:1.5rem 1.25rem .5rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem;}
+.page-header h1{font-family:var(--font);font-size:1.4rem;font-weight:800;}
+.page-header .subtitle{font-size:.82rem;color:var(--text-muted);margin-top:.1rem;}
+.coach-badge{display:inline-flex;align-items:center;gap:.4rem;background:linear-gradient(135deg,#ede9fe,#dbeafe);border:1px solid #c4b5fd;border-radius:99px;padding:.3rem .85rem;font-weight:700;color:#5b21b6;font-size:.8rem;font-family:var(--font);}
+
+/* Tabs */
+.achiever-tabs{max-width:1400px;margin:0 auto;padding:.75rem 1.25rem 0;display:flex;gap:.4rem;overflow-x:auto;border-bottom:2px solid var(--border);}
+.ach-tab{display:flex;align-items:center;gap:.45rem;padding:.5rem 1rem;border-radius:10px 10px 0 0;cursor:pointer;font-family:var(--font);font-size:.82rem;font-weight:600;border:1.5px solid transparent;border-bottom:none;transition:all .2s;white-space:nowrap;background:transparent;color:var(--text-muted);}
+.ach-tab:hover{background:var(--surface2);color:var(--text);}
+.ach-tab.active{background:#fff;color:var(--text);border-color:var(--border);border-bottom-color:#fff;margin-bottom:-2px;}
+.tab-online{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+
+/* Panel */
+.ach-panel{display:none;max-width:1400px;margin:0 auto;padding:1.25rem;}
+.ach-panel.active{display:block;}
+
+/* Achiever header card */
+.ach-header-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius-lg);padding:1rem 1.4rem;margin-bottom:1.25rem;display:flex;align-items:center;gap:1rem;}
+.ach-av-lg{width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#a78bfa,#60a5fa);display:flex;align-items:center;justify-content:center;font-size:1.5rem;flex-shrink:0;}
+.ach-hd-name{font-family:var(--font);font-size:1.1rem;font-weight:700;}
+.ach-hd-meta{font-size:.77rem;color:var(--text-muted);display:flex;align-items:center;gap:.5rem;margin-top:.15rem;}
+.add-actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-left:auto;}
+.add-coach-btn{display:inline-flex;align-items:center;gap:.3rem;padding:.38rem .85rem;background:linear-gradient(135deg,#ede9fe,#e0e7ff);border:1.5px solid #a78bfa;border-radius:8px;font-size:.75rem;font-weight:700;font-family:var(--font);cursor:pointer;color:#5b21b6;transition:all .2s;white-space:nowrap;}
+.add-coach-btn:hover{background:linear-gradient(135deg,#ddd6fe,#c7d2fe);border-color:#6366f1;}
+
+/* Board grid */
+.board-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.1rem;}
+.board-grid .full-width{grid-column:1/-1;}
+.section-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.25rem;}
+.sec-title{font-family:var(--font);font-size:.95rem;font-weight:700;margin-bottom:.85rem;display:flex;align-items:center;justify-content:space-between;}
+.section-sublabel{font-size:.67rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);font-family:var(--font);margin:.7rem 0 .35rem;}
+.section-sublabel.coach-lbl{color:#5b21b6;}
+
+/* Tables */
+.item-table{width:100%;border-collapse:collapse;}
+.item-table th{text-align:left;font-size:.67rem;font-weight:700;color:var(--text-muted);padding:.3rem .4rem;border-bottom:1px solid var(--border);font-family:var(--font);text-transform:uppercase;letter-spacing:.04em;}
+.item-table td{padding:.5rem .4rem;font-size:.83rem;border-bottom:1px solid #f9fafb;vertical-align:top;}
+.item-table tr:last-child td{border-bottom:none;}
+.action-btn{background:none;border:none;cursor:pointer;padding:.15rem .3rem;border-radius:4px;font-size:.78rem;transition:background .15s;}
+.action-btn:hover{background:var(--surface2);}
+
+/* Coach badge inline */
+.cb{display:inline-flex;align-items:center;gap:.25rem;background:linear-gradient(135deg,#ede9fe,#dbeafe);border:1px solid #c4b5fd;border-radius:99px;padding:.1rem .4rem;font-size:.62rem;font-weight:700;color:#5b21b6;font-family:var(--font);vertical-align:middle;margin-left:.3rem;}
+
+/* Coach comment preview on item */
+.item-comment{font-size:.72rem;color:var(--text-muted);font-style:italic;margin-top:.2rem;padding:.2rem .45rem;background:var(--surface);border-left:2.5px solid #a78bfa;border-radius:0 5px 5px 0;}
+
+/* Comment thread */
+.comments-thread{margin-top:.45rem;padding:.45rem .5rem;background:var(--surface);border-radius:8px;border-left:3px solid #a78bfa;}
+.cmt{display:flex;gap:.35rem;margin-bottom:.3rem;}
+.cmt:last-child{margin-bottom:0;}
+.cmt-av{width:20px;height:20px;border-radius:50%;background:linear-gradient(135deg,#1e3a5f,#374151);display:flex;align-items:center;justify-content:center;font-size:.6rem;flex-shrink:0;margin-top:1px;}
+.cmt-meta{font-size:.6rem;color:var(--text-muted);font-family:var(--font);font-weight:600;}
+.cmt-text{font-size:.73rem;color:var(--text);line-height:1.4;margin-top:.05rem;}
+.add-cmt{display:flex;gap:.35rem;margin-top:.4rem;}
+.add-cmt input{flex:1;font-size:.73rem;padding:.28rem .55rem;border-radius:6px;border:1.5px solid var(--border);outline:none;font-family:var(--font-body);}
+.add-cmt input:focus{border-color:#a78bfa;}
+.add-cmt button{padding:.28rem .6rem;font-size:.7rem;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:6px;cursor:pointer;font-family:var(--font);font-weight:600;}
+
+/* Goal / habit read-only rows */
+.g-row,.h-row{display:flex;align-items:flex-start;gap:.45rem;padding:.32rem 0;border-bottom:1px solid #f9fafb;font-size:.82rem;}
+.g-row:last-child,.h-row:last-child{border-bottom:none;}
+.g-row input,.h-row input{accent-color:var(--accent);width:13px;height:13px;cursor:not-allowed;flex-shrink:0;margin-top:2px;}
+.g-row .g-name,.h-row .h-name{flex:1;line-height:1.4;}
+.done-txt{text-decoration:line-through;color:var(--text-light);}
+.unit-tag{font-size:.63rem;color:var(--blue);background:var(--blue-light);padding:.1rem .35rem;border-radius:99px;font-family:var(--font);font-weight:600;margin-left:.25rem;}
+.empty-s{font-size:.78rem;color:var(--text-light);font-style:italic;padding:.3rem 0;}
+.g-type-lbl{font-size:.65rem;font-weight:700;text-transform:uppercase;color:var(--text-muted);font-family:var(--font);margin:.5rem 0 .2rem;}
+
+/* Modal */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:600;align-items:center;justify-content:center;padding:1rem;}
+.modal-overlay.open{display:flex;}
+.modal{background:#fff;border-radius:var(--radius-lg);padding:2rem;width:480px;max-width:100%;box-shadow:var(--shadow-lg);max-height:90vh;overflow-y:auto;}
+.modal h3{font-family:var(--font);font-size:1.05rem;font-weight:700;margin-bottom:1.1rem;}
+.modal-actions{display:flex;gap:.75rem;justify-content:flex-end;margin-top:1.25rem;}
+.form-group{margin-bottom:.9rem;}
+.form-group label{display:block;font-size:.73rem;font-weight:700;margin-bottom:.3rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;font-family:var(--font);}
+/* Type selector tabs in modal */
+.type-tabs{display:flex;gap:0;border:1.5px solid var(--border);border-radius:9px;overflow:hidden;margin-bottom:1rem;}
+.type-tab{flex:1;padding:.5rem .4rem;font-family:var(--font);font-size:.75rem;font-weight:600;border:none;background:transparent;cursor:pointer;color:var(--text-muted);transition:all .2s;text-align:center;}
+.type-tab.active{background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;}
+</style>
+</head>
+<body>
+<nav class="nav">
+  <a href="index.html" class="nav-brand"><svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>WeAchieve</a>
+  <div class="nav-links">
+    <a href="profile_coach.html">← My Profile</a>
+    <a href="community.html">Community</a>
+    <a href="messages.html">Messages</a>
+    <a href="settings.html">Settings</a>
+  </div>
+</nav>
+
+<div class="page-header">
+  <div>
+    <h1>🎓 Achiever Progresses</h1>
+    <div class="subtitle">View boards, add tasks / goals / habits and leave comments for each achiever</div>
+  </div>
+  <div class="coach-badge" id="coachBadge">👨‍🏫 <span id="coachInfoName">Jack</span> (Coach)</div>
+</div>
+
+<div class="achiever-tabs" id="achieverTabs"></div>
+<div id="achieverPanels"></div>
+
+<!-- ══ ADD ITEM MODAL (task / weekly goal / monthly goal / habit) ══ -->
+<div class="modal-overlay" id="addModal" onclick="if(event.target===this)closeAddModal()">
+  <div class="modal">
+    <h3 id="addModalTitle">Add to Achiever's Board</h3>
+
+    <!-- Type selector -->
+    <div class="type-tabs" id="typeTabs">
+      <button class="type-tab active" onclick="switchType('daily')" id="tt-daily">📋 Daily Task</button>
+      <button class="type-tab" onclick="switchType('weekly')" id="tt-weekly">🎯 Weekly Goal</button>
+      <button class="type-tab" onclick="switchType('monthly')" id="tt-monthly">📅 Monthly Goal</button>
+      <button class="type-tab" onclick="switchType('habit')" id="tt-habit">🔄 Habit</button>
+    </div>
+
+    <!-- Name (all types) -->
+    <div class="form-group">
+      <label id="nameLbl">Task Name *</label>
+      <input type="text" id="am-name" placeholder="Enter name...">
+    </div>
+
+    <!-- Daily task fields -->
+    <div id="daily-fields">
+      <div class="form-group"><label>Time (optional)</label><input type="time" id="am-time"></div>
+      <div class="form-group"><label>Priority</label>
+        <select id="am-priority">
+          <option value="high">High</option>
+          <option value="medium" selected>Medium</option>
+          <option value="low">Low</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Habit fields -->
+    <div id="habit-fields" style="display:none;">
+      <div class="form-group"><label>Unit (e.g. glasses, pages, km)</label>
+        <input type="text" id="am-unit" placeholder="e.g. glasses">
+      </div>
+      <div class="form-group"><label>Daily Target (optional)</label>
+        <input type="number" id="am-target" min="1" placeholder="e.g. 8">
+      </div>
+    </div>
+
+    <!-- Comment (all types) -->
+    <div class="form-group">
+      <label>💬 Coach Comment (optional)</label>
+      <textarea id="am-comment" placeholder="Add an instruction or motivating note for the achiever..." style="min-height:65px;resize:vertical;"></textarea>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-outline btn-sm" onclick="closeAddModal()">Cancel</button>
+      <button class="btn btn-sm" onclick="saveCoachItem()" style="background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:none;font-family:var(--font);font-weight:600;cursor:pointer;" id="saveAddBtn">Add to Board</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+const API = 'http://localhost:5000/api';
+
+// ── Coach profile ──
+const coachProfile = JSON.parse(localStorage.getItem('wa_coach_profile')||'null') || {id:10,name:'Jack',avatar:'👨‍🏫',color:'#6366f1'};
+document.getElementById('coachInfoName').textContent = coachProfile.name;
+
+// ── Achievers ──
+let achievers = [
+  {id:1,name:'Helena',avatar:'👩',online:true, pts:15860},
+  {id:2,name:'Erena', avatar:'👧',online:false,pts:2850},
+  {id:3,name:'Micheal',avatar:'👨',online:false,pts:25000},
+];
+const urlParams = new URLSearchParams(window.location.search);
+let activeAchieverId = parseInt(urlParams.get('achieverId')) || achievers[0]?.id;
+
+// ══ STORAGE KEYS ══
+// wa_coach_daily_{achieverId}   → [{id,name,time,priority,comment,coachName,coachAvatar,done}]
+// wa_coach_weekly_{achieverId}  → [{id,name,comment,coachName,coachAvatar,done}]
+// wa_coach_monthly_{achieverId} → [{id,name,comment,coachName,coachAvatar,done}]
+// wa_coach_habits_{achieverId}  → [{id,name,unit,target,comment,coachName,coachAvatar}]
+// wa_item_comments_{key}        → [{name,avatar,text,time}]
+
+function getKey(type,aid){return 'wa_coach_'+type+'_'+aid;}
+function getItems(type,aid){try{return JSON.parse(localStorage.getItem(getKey(type,aid))||'[]');}catch{return [];}}
+function setItems(type,aid,arr){
+  localStorage.setItem(getKey(type,aid),JSON.stringify(arr));
+  localStorage.setItem('wa_board_updated_'+aid,Date.now()+'');
+}
+function getCmts(k){try{return JSON.parse(localStorage.getItem('wa_item_comments_'+k)||'[]');}catch{return [];}}
+function setCmts(k,arr){localStorage.setItem('wa_item_comments_'+k,JSON.stringify(arr));}
+
+// Achiever's own todos (read from their localStorage)
+function getAchieverOwnTodos(){
+  const d=new Date();
+  const k='wa_todos_'+d.getFullYear()+'_'+(d.getMonth()+1)+'_'+d.getDate();
+  try{return JSON.parse(localStorage.getItem(k)||'[]');}catch{return [];}
+}
+function getAchieverMonthGoals(){
+  try{return JSON.parse(localStorage.getItem('wa_month_goals_'+new Date().getMonth())||'[]');}catch{return [];}
+}
+const DEMO_HABITS=[
+  {id:1,name:'Drink water',target:8,current:3,unit:'glasses',done:false},
+  {id:2,name:'Read book',target:100,current:80,unit:'pages',done:false},
+];
+
+// ══ RENDERING ══
+
+function renderTabs(){
+  document.getElementById('achieverTabs').innerHTML = achievers.map(a=>`
+    <div class="ach-tab ${a.id===activeAchieverId?'active':''}" onclick="switchTab(${a.id})">
+      <span>${a.avatar}</span>
+      <span class="tab-online ${a.online?'dot-green':'dot-red'}"></span>
+      ${a.name}
+    </div>`).join('');
+}
+
+function renderCommentThread(itemKey){
+  const cmts=getCmts(itemKey);
+  const threadHtml = cmts.length ? `<div class="comments-thread">${cmts.map(c=>`
+    <div class="cmt">
+      <div class="cmt-av">${c.avatar}</div>
+      <div><div class="cmt-meta">${c.name} · ${c.time}</div><div class="cmt-text">${c.text}</div></div>
+    </div>`).join('')}</div>` : '';
+  return threadHtml + `<div class="add-cmt">
+    <input type="text" placeholder="Leave a comment..." onkeydown="if(event.key==='Enter')addCmt('${itemKey}',this)">
+    <button onclick="addCmt('${itemKey}',this.previousElementSibling)">Send</button>
+  </div>`;
+}
+
+function renderPanel(aid){
+  const a = achievers.find(x=>x.id===aid); if(!a) return '';
+  const ownTodos   = getAchieverOwnTodos();
+  const coachDaily = getItems('daily',aid);
+  const coachWeekly= getItems('weekly',aid);
+  const coachMonthly=getItems('monthly',aid);
+  const coachHabits= getItems('habits',aid);
+  const ownGoals   = getAchieverMonthGoals();
+
+  // ── Own todos section ──
+  const ownTodosHtml = ownTodos.length
+    ? ownTodos.map(t=>{
+        const k='own_'+aid+'_'+t.id;
+        return `<tr>
+          <td>
+            <div style="display:flex;align-items:center;gap:.45rem;">
+              <input type="checkbox" ${t.done?'checked':''} disabled style="width:13px;height:13px;cursor:not-allowed;">
+              <span class="${t.done?'done-txt':''}">${t.name}</span>
+            </div>
+            ${renderCommentThread(k)}
+          </td>
+          <td style="font-size:.76rem;color:var(--text-muted);white-space:nowrap;">${t.time||'—'}</td>
+          <td><span class="badge badge-${t.priority||'low'}">${(t.priority||'low')[0].toUpperCase()+(t.priority||'low').slice(1)}</span></td>
+        </tr>`;
+      }).join('')
+    : '<tr><td colspan="3" class="empty-s">No tasks today yet</td></tr>';
+
+  // ── Coach daily tasks ──
+  const coachDailyHtml = coachDaily.length
+    ? coachDaily.map(t=>{
+        const k='cd_'+aid+'_'+t.id;
+        return `<tr>
+          <td>
+            <div style="display:flex;align-items:center;gap:.45rem;">
+              <input type="checkbox" ${t.done?'checked':''} onchange="toggleItem('daily',${aid},${t.id})" style="accent-color:#6366f1;width:13px;height:13px;">
+              <span class="${t.done?'done-txt':''}">${t.name}<span class="cb">${coachProfile.avatar} ${coachProfile.name}</span></span>
+            </div>
+            ${t.comment?`<div class="item-comment">"${t.comment}"</div>`:''}
+            ${renderCommentThread(k)}
+          </td>
+          <td style="font-size:.76rem;color:var(--text-muted);white-space:nowrap;">${t.time||'—'}</td>
+          <td><span class="badge badge-${t.priority}">${t.priority[0].toUpperCase()+t.priority.slice(1)}</span></td>
+          <td><button class="action-btn" onclick="removeItem('daily',${aid},${t.id})">🗑️</button></td>
+        </tr>`;
+      }).join('')
+    : '<tr><td colspan="4" class="empty-s">No tasks added yet</td></tr>';
+
+  // ── Own monthly goals ──
+  const ownGoalsHtml = ownGoals.length
+    ? ownGoals.map(g=>{
+        const k='og_'+aid+'_'+g.id;
+        return `<div class="g-row">
+          <input type="checkbox" ${g.done?'checked':''} disabled>
+          <div style="flex:1;"><span class="g-name ${g.done?'done-txt':''}">${g.text}</span>
+          ${renderCommentThread(k)}</div>
+        </div>`;
+      }).join('')
+    : '<div class="empty-s">No monthly goals yet</div>';
+
+  // ── Coach weekly goals ──
+  const coachWeeklyHtml = coachWeekly.length
+    ? coachWeekly.map(g=>{
+        const k='cw_'+aid+'_'+g.id;
+        return `<div class="g-row">
+          <input type="checkbox" ${g.done?'checked':''} onchange="toggleItem('weekly',${aid},${g.id})" style="accent-color:#6366f1;">
+          <div style="flex:1;">
+            <span class="${g.done?'done-txt':''}">${g.name}<span class="cb">${coachProfile.avatar} ${coachProfile.name}</span></span>
+            ${g.comment?`<div class="item-comment">"${g.comment}"</div>`:''}
+            ${renderCommentThread(k)}
+          </div>
+          <button class="action-btn" onclick="removeItem('weekly',${aid},${g.id})">🗑️</button>
+        </div>`;
+      }).join('')
+    : '<div class="empty-s">No weekly goals added yet</div>';
+
+  // ── Coach monthly goals ──
+  const coachMonthlyHtml = coachMonthly.length
+    ? coachMonthly.map(g=>{
+        const k='cm_'+aid+'_'+g.id;
+        return `<div class="g-row">
+          <input type="checkbox" ${g.done?'checked':''} onchange="toggleItem('monthly',${aid},${g.id})" style="accent-color:#6366f1;">
+          <div style="flex:1;">
+            <span class="${g.done?'done-txt':''}">${g.name}<span class="cb">${coachProfile.avatar} ${coachProfile.name}</span></span>
+            ${g.comment?`<div class="item-comment">"${g.comment}"</div>`:''}
+            ${renderCommentThread(k)}
+          </div>
+          <button class="action-btn" onclick="removeItem('monthly',${aid},${g.id})">🗑️</button>
+        </div>`;
+      }).join('')
+    : '<div class="empty-s">No monthly goals added yet</div>';
+
+  // ── Own habits ──
+  const ownHabitsHtml = DEMO_HABITS.map(h=>{
+    const k='oh_'+aid+'_'+h.id;
+    return `<div class="h-row">
+      <input type="checkbox" ${h.done?'checked':''} disabled>
+      <div style="flex:1;">
+        <span class="h-name ${h.done?'done-txt':''}">${h.name}
+          ${h.target?`<span style="font-size:.72rem;background:var(--surface2);padding:.1rem .4rem;border-radius:99px;">${h.current}/${h.target}${h.unit?` <span class="unit-tag">${h.unit}</span>`:''}</span>`:''}
+        </span>
+        ${renderCommentThread(k)}
+      </div>
+    </div>`;
+  }).join('');
+
+  // ── Coach habits ──
+  const coachHabitsHtml = coachHabits.length
+    ? coachHabits.map(h=>{
+        const k='ch_'+aid+'_'+h.id;
+        return `<div class="h-row">
+          <input type="checkbox" disabled style="cursor:not-allowed;">
+          <div style="flex:1;">
+            <span class="h-name">${h.name}
+              <span class="cb">${coachProfile.avatar} ${coachProfile.name}</span>
+              ${h.target?`<span style="font-size:.72rem;background:#ede9fe;padding:.1rem .4rem;border-radius:99px;color:#5b21b6;">0/${h.target}${h.unit?' '+h.unit:''}</span>`:''}
+            </span>
+            ${h.comment?`<div class="item-comment">"${h.comment}"</div>`:''}
+            ${renderCommentThread(k)}
+          </div>
+          <button class="action-btn" onclick="removeItem('habits',${aid},${h.id})">🗑️</button>
+        </div>`;
+      }).join('')
+    : '<div class="empty-s">No habits added yet</div>';
+
+  return `<div class="ach-panel ${aid===activeAchieverId?'active':''}" id="panel_${aid}">
+    <!-- Achiever header -->
+    <div class="ach-header-card">
+      <div class="ach-av-lg">${a.avatar}</div>
+      <div>
+        <div class="ach-hd-name">${a.name}</div>
+        <div class="ach-hd-meta">
+          <span class="${a.online?'dot-green':'dot-red'} dot"></span>${a.online?'Online':'Offline'}
+          <span>🏆 ${a.pts.toLocaleString()} pts</span>
+        </div>
+      </div>
+      <div class="add-actions">
+        <button class="add-coach-btn" onclick="openAddModal(${aid},'daily')">＋ Daily Task</button>
+        <button class="add-coach-btn" onclick="openAddModal(${aid},'weekly')">＋ Weekly Goal</button>
+        <button class="add-coach-btn" onclick="openAddModal(${aid},'monthly')">＋ Monthly Goal</button>
+        <button class="add-coach-btn" onclick="openAddModal(${aid},'habit')">＋ Habit</button>
+      </div>
+    </div>
+
+    <div class="board-grid">
+      <!-- DAILY TO-DO (full width) -->
+      <div class="section-card full-width">
+        <div class="sec-title">📋 Daily To-Do</div>
+        <div class="section-sublabel">Achiever's own tasks (today)</div>
+        <table class="item-table" style="margin-bottom:1rem;">
+          <thead><tr><th>Task</th><th>Time</th><th>Priority</th></tr></thead>
+          <tbody>${ownTodosHtml}</tbody>
+        </table>
+        <div class="section-sublabel coach-lbl"><span class="cb" style="font-size:.7rem;">${coachProfile.avatar} ${coachProfile.name}</span> Tasks you added</div>
+        <table class="item-table">
+          <thead><tr><th>Task</th><th>Time</th><th>Priority</th><th></th></tr></thead>
+          <tbody>${coachDailyHtml}</tbody>
+        </table>
+      </div>
+
+      <!-- GOALS -->
+      <div class="section-card">
+        <div class="sec-title">🎯 Goals</div>
+        <div class="section-sublabel">Achiever's monthly goals</div>
+        ${ownGoalsHtml}
+        <div class="section-sublabel coach-lbl" style="margin-top:.75rem;"><span class="cb" style="font-size:.7rem;">${coachProfile.avatar} ${coachProfile.name}</span> Weekly goals you added</div>
+        ${coachWeeklyHtml}
+        <div class="section-sublabel coach-lbl" style="margin-top:.6rem;"><span class="cb" style="font-size:.7rem;">${coachProfile.avatar} ${coachProfile.name}</span> Monthly goals you added</div>
+        ${coachMonthlyHtml}
+      </div>
+
+      <!-- HABITS -->
+      <div class="section-card">
+        <div class="sec-title">🔄 Habits</div>
+        <div class="section-sublabel">Achiever's habits</div>
+        ${ownHabitsHtml}
+        <div class="section-sublabel coach-lbl" style="margin-top:.75rem;"><span class="cb" style="font-size:.7rem;">${coachProfile.avatar} ${coachProfile.name}</span> Habits you added</div>
+        ${coachHabitsHtml}
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderAllPanels(){
+  document.getElementById('achieverPanels').innerHTML = achievers.map(a=>renderPanel(a.id)).join('');
+}
+
+// ══ INTERACTIONS ══
+
+function switchTab(id){
+  activeAchieverId=id;
+  renderTabs();
+  document.querySelectorAll('.ach-panel').forEach(p=>p.classList.remove('active'));
+  const target=document.getElementById('panel_'+id);
+  if(target) target.classList.add('active');
+  else renderAllPanels();
+}
+
+function toggleItem(type,aid,itemId){
+  const arr=getItems(type,aid);
+  const item=arr.find(x=>x.id===itemId);
+  if(item) item.done=!item.done;
+  setItems(type,aid,arr);
+  renderAllPanels();
+}
+function removeItem(type,aid,itemId){
+  setItems(type,aid,getItems(type,aid).filter(x=>x.id!==itemId));
+  renderAllPanels();
+  showToast('Removed');
+}
+
+function addCmt(key,input){
+  const text=input.value.trim(); if(!text) return;
+  const cmts=getCmts(key);
+  const now=new Date();
+  cmts.push({name:coachProfile.name,avatar:coachProfile.avatar,text,time:now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})});
+  setCmts(key,cmts);
+  input.value='';
+  // Notify achiever page
+  localStorage.setItem('wa_comments_updated',Date.now()+'');
+  renderAllPanels();
+  showToast('Comment added ✅');
+}
+
+// ══ ADD MODAL ══
+let addModalAid=null, addModalType='daily';
+
+const typeLabels={daily:'Daily Task',weekly:'Weekly Goal',monthly:'Monthly Goal',habit:'Habit'};
+
+function openAddModal(aid,type='daily'){
+  addModalAid=aid;
+  const a=achievers.find(x=>x.id===aid);
+  document.getElementById('addModalTitle').textContent=`Add to ${a?.name||'Achiever'}'s Board`;
+  switchType(type);
+  document.getElementById('am-name').value='';
+  document.getElementById('am-time').value='';
+  document.getElementById('am-priority').value='medium';
+  document.getElementById('am-unit').value='';
+  document.getElementById('am-target').value='';
+  document.getElementById('am-comment').value='';
+  document.getElementById('addModal').classList.add('open');
+  setTimeout(()=>document.getElementById('am-name').focus(),80);
+}
+function closeAddModal(){document.getElementById('addModal').classList.remove('open');}
+
+function switchType(t){
+  addModalType=t;
+  ['daily','weekly','monthly','habit'].forEach(x=>{
+    document.getElementById('tt-'+x).classList.toggle('active',x===t);
+  });
+  document.getElementById('daily-fields').style.display=t==='daily'?'block':'none';
+  document.getElementById('habit-fields').style.display=t==='habit'?'block':'none';
+  document.getElementById('nameLbl').textContent=typeLabels[t]+' Name *';
+  document.getElementById('saveAddBtn').textContent='Add '+typeLabels[t];
+}
+
+function saveCoachItem(){
+  const name=document.getElementById('am-name').value.trim();
+  if(!name){showToast('Name is required','error');return;}
+  const comment=document.getElementById('am-comment').value.trim();
+  const base={id:Date.now(),name,comment,coachName:coachProfile.name,coachAvatar:coachProfile.avatar,done:false,addedAt:new Date().toLocaleDateString()};
+
+  if(addModalType==='daily'){
+    const arr=getItems('daily',addModalAid);
+    arr.push({...base,time:document.getElementById('am-time').value,priority:document.getElementById('am-priority').value});
+    setItems('daily',addModalAid,arr);
+    fetch(API+'/coach/achiever-task',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+getToken()},body:JSON.stringify({achieverId:addModalAid,task:base,type:'daily'})}).catch(()=>{});
+  } else if(addModalType==='weekly'){
+    const arr=getItems('weekly',addModalAid);
+    arr.push(base);
+    setItems('weekly',addModalAid,arr);
+    fetch(API+'/coach/achiever-goal',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+getToken()},body:JSON.stringify({achieverId:addModalAid,goal:base,type:'weekly'})}).catch(()=>{});
+  } else if(addModalType==='monthly'){
+    const arr=getItems('monthly',addModalAid);
+    arr.push(base);
+    setItems('monthly',addModalAid,arr);
+    fetch(API+'/coach/achiever-goal',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+getToken()},body:JSON.stringify({achieverId:addModalAid,goal:base,type:'monthly'})}).catch(()=>{});
+  } else if(addModalType==='habit'){
+    const arr=getItems('habits',addModalAid);
+    arr.push({...base,unit:document.getElementById('am-unit').value.trim(),target:parseInt(document.getElementById('am-target').value)||0});
+    setItems('habits',addModalAid,arr);
+    fetch(API+'/coach/achiever-habit',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+getToken()},body:JSON.stringify({achieverId:addModalAid,habit:base})}).catch(()=>{});
+  }
+
+  closeAddModal();
+  renderAllPanels();
+  const a=achievers.find(x=>x.id===addModalAid);
+  showToast(`✅ ${typeLabels[addModalType]} added to ${a?.name}'s board!`);
+}
+
+// ══ INIT ══
+renderTabs();
+renderAllPanels();
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape') closeAddModal();
+  if(e.key==='Enter'&&document.getElementById('addModal').classList.contains('open')&&document.activeElement.tagName!=='TEXTAREA') saveCoachItem();
+});
+
+window.addEventListener('storage',e=>{
+  if(e.key?.startsWith('wa_todos_')||e.key?.startsWith('wa_month_goals_')||e.key?.startsWith('wa_coach_')){
+    renderAllPanels();
+  }
+});
+</script>
+</body>
+</html>

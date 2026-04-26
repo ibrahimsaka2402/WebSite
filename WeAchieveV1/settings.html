@@ -32,9 +32,10 @@ body{background:var(--surface);}
 .premium-card{background:linear-gradient(135deg,#fef3c7,#fde68a);border:1.5px solid var(--gold);border-radius:var(--radius-lg);padding:1.25rem;}
 .premium-card h4{font-family:var(--font);font-weight:700;font-size:.95rem;color:#92400e;margin-bottom:.4rem;}
 .premium-card p{font-size:.82rem;color:#78350f;line-height:1.5;margin-bottom:.9rem;}
-.premium-features{list-style:none;margin-bottom:1rem;}
-.premium-features li{font-size:.8rem;color:#78350f;padding:.2rem 0;display:flex;align-items:center;gap:.4rem;}
-.premium-features li::before{content:'⭐';font-size:.7rem;}
+.premium-features{list-style:none;margin-bottom:1.1rem;}
+.premium-features li{font-size:.8rem;color:#78350f;padding:.55rem 0;display:flex;align-items:flex-start;gap:.7rem;border-bottom:1px solid rgba(146,64,14,.12);}
+.premium-features li:last-child{border-bottom:none;}
+.premium-features li strong{display:block;margin-bottom:.1rem;}
 .premium-btn{background:#92400e;color:#fff;border:none;padding:.7rem 1.5rem;border-radius:8px;font-family:var(--font);font-size:.875rem;font-weight:600;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;gap:.5rem;}
 .premium-btn:hover{background:#7c2d12;transform:translateY(-1px);}
 .legal-item{display:flex;align-items:center;justify-content:space-between;padding:.85rem 1.4rem;border-bottom:1px solid #f3f4f6;cursor:pointer;transition:background .15s;}
@@ -100,8 +101,8 @@ body{background:var(--surface);}
             <div style="font-size:1.5rem;">📷</div>
             <p>Click to upload image<br><span style="font-size:.72rem;">PNG, JPG up to 5MB</span></p>
           </div>
-          <div id="avatarActions" style="display:none;display:flex;gap:.5rem;margin-top:.6rem;">
-            <button class="btn btn-dark btn-sm" onclick="saveAvatar()">Save Photo</button>
+          <div id="avatarActions" style="display:none;gap:.5rem;margin-top:.6rem;">
+            <button class="btn btn-dark btn-sm" id="saveAvatarBtn" onclick="saveAvatar()">Save Photo</button>
             <button class="btn btn-outline btn-sm" onclick="removeAvatar()">Remove</button>
           </div>
         </div>
@@ -236,17 +237,35 @@ body{background:var(--surface);}
     </div>
     <div class="section-body">
       <div class="premium-card">
-        <h4>⭐ WeAchieve Premium</h4>
-        <p>Take your productivity to the next level with premium features.</p>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem;margin-bottom:.9rem;">
+          <div>
+            <h4 style="margin-bottom:.2rem;">⭐ WeAchieve Premium</h4>
+            <p style="margin-bottom:0;">Unlock the full WeAchieve experience.</p>
+          </div>
+          <div id="premiumStatusBadge" style="display:none;background:#92400e;color:#fff;border-radius:99px;padding:.25rem .85rem;font-size:.75rem;font-weight:700;font-family:var(--font);">✓ Active</div>
+        </div>
         <ul class="premium-features">
-          <li>Unlimited habits & goals tracking</li>
-          <li>Advanced progress analytics & charts</li>
-          <li>Priority coach matching</li>
-          <li>Custom challenge creation</li>
-          <li>Ad-free experience</li>
-          <li>Early access to new features</li>
+          <li>
+            <span style="font-size:1rem;">🎓</span>
+            <div><strong>Manage your journey with Coach</strong><br><span style="font-weight:400;">Get paired with a professional coach who tracks your progress and sets tasks on your board</span></div>
+          </li>
+          <li>
+            <span style="font-size:1rem;">🤖</span>
+            <div><strong>AI Chatbot</strong><br><span style="font-weight:400;">Your personal AI achievement coach — describes goals, creates plans and adds them to your board</span></div>
+          </li>
+          <li>
+            <span style="font-size:1rem;">🚫</span>
+            <div><strong>Ad-free experience</strong><br><span style="font-weight:400;">Enjoy WeAchieve without any interruptions or distractions</span></div>
+          </li>
+          <li>
+            <span style="font-size:1rem;">🚀</span>
+            <div><strong>Early access to new features</strong><br><span style="font-weight:400;">Be the first to try everything new before it launches to everyone else</span></div>
+          </li>
         </ul>
-        <button class="premium-btn" onclick="upgradePremium()">🚀 Upgrade — $9.99/mo</button>
+        <div id="premiumActions">
+          <button class="premium-btn" onclick="upgradePremium()" id="upgradeBtn">🚀 Upgrade — $9.99/mo</button>
+          <button class="premium-btn" onclick="cancelPremium()" id="cancelBtn" style="display:none;background:#78350f;">Cancel Subscription</button>
+        </div>
       </div>
     </div>
   </div>
@@ -298,46 +317,99 @@ function initSettings(){
     document.getElementById('s-fname').value=u.firstName||'';
     document.getElementById('s-lname').value=u.lastName||'';
     document.getElementById('s-email').value=u.email||'';
+    // Load saved avatar into preview
+    if(u.avatar){
+      const prev=document.getElementById('avatarPreview');
+      prev.innerHTML=`<img src="${u.avatar}" alt="Avatar" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
+      // Show remove button since there's an existing avatar
+      document.getElementById('avatarActions').style.display='flex';
+    }
     // Profile link — goes to right page based on role
     const link=document.getElementById('profilePageLink');
     link.href=u.role==='coach'?'profile_coach.html':'profile_achiever.html';
     link.textContent='🏠 Go to My Profile →';
+    // Premium badge
+    if(u.isPremium){
+      const badge=document.getElementById('premiumStatusBadge');
+      const upgradeBtn=document.getElementById('upgradeBtn');
+      const cancelBtn=document.getElementById('cancelBtn');
+      if(badge)badge.style.display='block';
+      if(upgradeBtn)upgradeBtn.style.display='none';
+      if(cancelBtn)cancelBtn.style.display='inline-flex';
+    }
   }
 }
 
 // ── Avatar ──
 let newAvatarData='';
+
+// Resize & compress image to max 200x200px so it fits in localStorage
+function compressImage(file, callback){
+  const reader=new FileReader();
+  reader.onload=function(e){
+    const img=new Image();
+    img.onload=function(){
+      const canvas=document.createElement('canvas');
+      const MAX=200;
+      let w=img.width, h=img.height;
+      if(w>h){ if(w>MAX){h=Math.round(h*MAX/w);w=MAX;} }
+      else{ if(h>MAX){w=Math.round(w*MAX/h);h=MAX;} }
+      canvas.width=w; canvas.height=h;
+      canvas.getContext('2d').drawImage(img,0,0,w,h);
+      callback(canvas.toDataURL('image/jpeg',0.82));
+    };
+    img.src=e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
 function previewAvatar(input){
   if(!input.files||!input.files[0])return;
-  const r=new FileReader();
-  r.onload=e=>{
-    newAvatarData=e.target.result;
-    const prev=document.getElementById('avatarPreview');
-    prev.innerHTML=`<img src="${newAvatarData}" alt="Avatar">`;
+  const file=input.files[0];
+  // Show loading state
+  document.getElementById('avatarPreview').innerHTML='<div style="font-size:.7rem;color:var(--text-muted);">Loading...</div>';
+  compressImage(file,function(compressed){
+    newAvatarData=compressed;
+    document.getElementById('avatarPreview').innerHTML=`<img src="${compressed}" alt="Avatar" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
     document.getElementById('avatarActions').style.display='flex';
-  };
-  r.readAsDataURL(input.files[0]);
+    document.getElementById('saveAvatarBtn').textContent='Save Photo';
+  });
 }
-async function saveAvatar(){
+
+function saveAvatar(){
+  if(!newAvatarData){showToast('Please select an image first','error');return;}
   const u=getUser();
-  if(u){u.avatar=newAvatarData;setUser(u);}
-  try {
-    // TODO: POST /api/users/avatar  (multipart form-data with image file)
-    // const formData = new FormData();
-    // formData.append('avatar', document.getElementById('avatarInput').files[0]);
-    // const res = await fetch(`${API_BASE}/users/avatar`, {
-    //   method: 'POST', headers: { Authorization: `Bearer ${getToken()}` }, body: formData
-    // });
-    // const data = await res.json();
-    // if (data.avatarUrl) { u.avatar = data.avatarUrl; setUser(u); }
+  if(!u){showToast('Please log in first','error');return;}
+  try{
+    u.avatar=newAvatarData;
+    setUser(u);
+    localStorage.setItem('wa_profile_updated',Date.now()+'');
+    document.getElementById('saveAvatarBtn').textContent='✅ Saved!';
+    setTimeout(()=>{
+      if(document.getElementById('saveAvatarBtn'))
+        document.getElementById('saveAvatarBtn').textContent='Save Photo';
+    },2000);
+    document.getElementById('avatarActions').style.display='flex';
     showToast('Profile photo saved ✅');
-    document.getElementById('avatarActions').style.display='none';
-  } catch(err){ showToast('Error saving avatar','error'); }
+    // TODO: POST /api/users/avatar (multipart form-data)
+    // const formData=new FormData();
+    // formData.append('avatar',document.getElementById('avatarInput').files[0]);
+    // fetch(API_BASE+'/users/avatar',{method:'POST',headers:{Authorization:'Bearer '+getToken()},body:formData}).catch(()=>{});
+  }catch(err){
+    if(err.name==='QuotaExceededError'){
+      showToast('Image too large for storage. Use a smaller photo.','error');
+    } else {
+      showToast('Error saving photo: '+err.message,'error');
+    }
+  }
 }
+
 function removeAvatar(){
+  const u=getUser();
+  if(u){u.avatar=null;setUser(u);localStorage.setItem('wa_profile_updated',Date.now()+'');}
   document.getElementById('avatarPreview').innerHTML='👩';
   newAvatarData='';
-  const u=getUser();if(u){u.avatar=null;setUser(u);}
+  document.getElementById('avatarInput').value='';
   document.getElementById('avatarActions').style.display='none';
   showToast('Photo removed');
 }
@@ -349,7 +421,12 @@ async function saveProfile(){
   const em=document.getElementById('s-email').value.trim();
   if(!fn||!ln||!em){showToast('Please fill all fields','error');return;}
   const u=getUser();
-  if(u){u.firstName=fn;u.lastName=ln;u.name=fn+' '+ln;u.email=em;setUser(u);}
+  if(u){
+    u.firstName=fn; u.lastName=ln; u.name=fn+' '+ln; u.email=em;
+    setUser(u);
+    // Broadcast change — profile page will re-render name on next load OR if listening
+    localStorage.setItem('wa_profile_updated', Date.now()+'');
+  }
   try {
     // TODO: PATCH /api/users/profile
     // const res = await fetch(`${API_BASE}/users/profile`, {
@@ -357,8 +434,8 @@ async function saveProfile(){
     //   body: JSON.stringify({ firstName: fn, lastName: ln, email: em })
     // });
     // const data = await res.json();
-    // setUser(data.user);
-    showToast('Profile updated ✅');
+    // setUser(data.user); localStorage.setItem('wa_profile_updated', Date.now()+'');
+    showToast('Profile updated ✅ — name updated on your profile page');
   } catch(err){ showToast('Error saving profile','error'); }
 }
 
@@ -474,8 +551,27 @@ async function upgradePremium(){
     //   method: 'POST', headers: authHeaders(),
     //   body: JSON.stringify({ plan: 'premium' })
     // });
-    showToast('Premium upgrade coming soon! 🚀');
-  } catch(e){}
+    // On success: u.isPremium = true; setUser(u);
+    const u=getUser();
+    if(u){u.isPremium=true;setUser(u);}
+    document.getElementById('premiumStatusBadge').style.display='block';
+    document.getElementById('upgradeBtn').style.display='none';
+    document.getElementById('cancelBtn').style.display='inline-flex';
+    showToast('🎉 Welcome to WeAchieve Premium! (demo mode)');
+  } catch(e){ showToast('Upgrade failed, try again','error'); }
+}
+
+async function cancelPremium(){
+  if(!confirm('Are you sure you want to cancel your Premium subscription?')) return;
+  try {
+    // TODO: DELETE /api/billing/subscribe
+    const u=getUser();
+    if(u){u.isPremium=false;setUser(u);}
+    document.getElementById('premiumStatusBadge').style.display='none';
+    document.getElementById('upgradeBtn').style.display='inline-flex';
+    document.getElementById('cancelBtn').style.display='none';
+    showToast('Subscription cancelled');
+  } catch(e){ showToast('Error cancelling subscription','error'); }
 }
 
 // ── Legal ──
