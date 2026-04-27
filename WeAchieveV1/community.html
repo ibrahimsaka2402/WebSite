@@ -1,233 +1,550 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>WeAchieve – Community</title>
-<link rel="stylesheet" href="style.css">
-<style>
-body{background:var(--surface);}
-.page-wrap{display:grid;grid-template-columns:1fr 320px;gap:1.25rem;padding:1.25rem;max-width:1300px;margin:0 auto;}
-.left-col{display:flex;flex-direction:column;gap:1.1rem;}
-.section-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.4rem;}
-.sec-title{font-family:var(--font);font-size:1rem;font-weight:700;margin-bottom:.9rem;display:flex;align-items:center;justify-content:space-between;}
-/* Tabs */
-.ch-tabs{display:flex;gap:0;margin-bottom:1rem;border:1.5px solid var(--border);border-radius:10px;overflow:hidden;}
-.ch-tab{flex:1;padding:.55rem .5rem;font-family:var(--font);font-size:.78rem;font-weight:600;border:none;background:transparent;cursor:pointer;color:var(--text-muted);transition:all .2s;}
-.ch-tab.active{background:var(--text);color:#fff;}
-.ch-table{width:100%;border-collapse:collapse;}
-.ch-table th{text-align:left;font-size:.7rem;font-weight:700;color:var(--text-muted);padding:.35rem .45rem;border-bottom:1px solid var(--border);font-family:var(--font);text-transform:uppercase;letter-spacing:.04em;}
-.ch-table td{padding:.55rem .45rem;font-size:.85rem;border-bottom:1px solid #f3f4f6;vertical-align:middle;}
-.ch-table tr:last-child td{border-bottom:none;}
-.cat-badge{font-size:.72rem;font-weight:600;padding:.15rem .55rem;border-radius:99px;background:var(--surface2);color:var(--text-muted);font-family:var(--font);}
-.follow-btn{font-size:.72rem;padding:.25rem .65rem;background:var(--surface2);color:var(--text);border:1.5px solid var(--border);border-radius:6px;cursor:pointer;font-weight:600;font-family:var(--font);transition:all .2s;white-space:nowrap;}
-.follow-btn.following{background:var(--accent-light);color:var(--accent-dark);border-color:var(--accent);}
-.follow-btn:hover:not(.following){background:var(--surface);}
-.view-btn{font-size:.72rem;padding:.25rem .55rem;background:transparent;color:var(--blue);border:1.5px solid var(--blue-light);border-radius:6px;cursor:pointer;font-weight:600;font-family:var(--font);margin-left:.3rem;}
-.del-ch-btn{font-size:.72rem;padding:.25rem .5rem;background:transparent;color:var(--red);border:1.5px solid #fecaca;border-radius:6px;cursor:pointer;font-weight:600;font-family:var(--font);margin-left:.3rem;}
-.del-ch-btn:hover{background:var(--red-light);}
-.empty-state{font-size:.82rem;color:var(--text-light);padding:1rem 0;text-align:center;font-style:italic;}
-.right-col{display:flex;flex-direction:column;gap:1.1rem;}
-.search-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius-lg);padding:1rem 1.1rem;}
-.search-wrap{position:relative;}
-.search-wrap input{padding-left:2.2rem;border-radius:99px;}
-.search-icon{position:absolute;left:.8rem;top:50%;transform:translateY(-50%);font-size:.9rem;color:var(--text-muted);}
-.search-results{margin-top:.75rem;display:none;}
-.search-results.show{display:block;}
-.search-result-item{display:flex;align-items:center;gap:.65rem;padding:.5rem .25rem;border-bottom:1px solid #f3f4f6;cursor:pointer;transition:background .15s;border-radius:6px;}
-.search-result-item:hover{background:var(--surface);}
-.search-result-item:last-child{border-bottom:none;}
-.s-avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#a78bfa,#60a5fa);display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0;}
-.ranks-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.4rem;}
-.rank-row{display:flex;align-items:center;justify-content:space-between;padding:.6rem 0;border-bottom:1px solid #f3f4f6;}
-.rank-row:last-child{border-bottom:none;}
-.rank-name-btn{font-family:var(--font);font-weight:600;cursor:pointer;background:none;border:none;color:var(--text);font-size:.875rem;}
-.rank-name-btn:hover{color:var(--blue);text-decoration:underline;}
-/* Profile popup */
-.profile-popup{background:#fff;border-radius:var(--radius-lg);padding:1.5rem;width:300px;max-width:95vw;box-shadow:var(--shadow-lg);text-align:center;position:relative;}
-.profile-popup .close-x{position:absolute;top:.75rem;right:.75rem;background:none;border:none;font-size:1.1rem;cursor:pointer;color:var(--text-muted);}
-.pp-av{width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,#a78bfa,#60a5fa);margin:0 auto .65rem;display:flex;align-items:center;justify-content:center;font-size:1.8rem;}
-.pp-name{font-family:var(--font);font-size:1.1rem;font-weight:700;margin-bottom:.2rem;}
-.pp-pts{font-size:.85rem;color:var(--text-muted);margin-bottom:.5rem;font-family:var(--font);}
-.pp-badges{font-size:1.3rem;margin-bottom:.5rem;}
-.pp-streak{font-size:.78rem;color:var(--text-muted);margin-bottom:.6rem;font-family:var(--font);}
-.pp-note{font-size:.78rem;color:var(--text-muted);font-style:italic;border-top:1px solid var(--border);padding-top:.6rem;margin-top:.4rem;}
-.pp-actions{display:flex;gap:.5rem;justify-content:center;margin-top:.9rem;}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WeAchieve – Community</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    body {
+      background: var(--surface);
+    }
+
+    .page-wrap {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 1.25rem;
+      padding: 1.25rem;
+      max-width: 1300px;
+      margin: 0 auto;
+    }
+
+    .left-col {
+      display: flex;
+      flex-direction: column;
+      gap: 1.1rem;
+    }
+
+    .section-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.4rem;
+    }
+
+    .sec-title {
+      font-family: var(--font);
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: .9rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Tabs */
+    .ch-tabs {
+      display: flex;
+      gap: 0;
+      margin-bottom: 1rem;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .ch-tab {
+      flex: 1;
+      padding: .55rem .5rem;
+      font-family: var(--font);
+      font-size: .78rem;
+      font-weight: 600;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      color: var(--text-muted);
+      transition: all .2s;
+    }
+
+    .ch-tab.active {
+      background: var(--text);
+      color: #fff;
+    }
+
+    .ch-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .ch-table th {
+      text-align: left;
+      font-size: .7rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding: .35rem .45rem;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font);
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+
+    .ch-table td {
+      padding: .55rem .45rem;
+      font-size: .85rem;
+      border-bottom: 1px solid #f3f4f6;
+      vertical-align: middle;
+    }
+
+    .ch-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .cat-badge {
+      font-size: .72rem;
+      font-weight: 600;
+      padding: .15rem .55rem;
+      border-radius: 99px;
+      background: var(--surface2);
+      color: var(--text-muted);
+      font-family: var(--font);
+    }
+
+    .follow-btn {
+      font-size: .72rem;
+      padding: .25rem .65rem;
+      background: var(--surface2);
+      color: var(--text);
+      border: 1.5px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-family: var(--font);
+      transition: all .2s;
+      white-space: nowrap;
+    }
+
+    .follow-btn.following {
+      background: var(--accent-light);
+      color: var(--accent-dark);
+      border-color: var(--accent);
+    }
+
+    .follow-btn:hover:not(.following) {
+      background: var(--surface);
+    }
+
+    .view-btn {
+      font-size: .72rem;
+      padding: .25rem .55rem;
+      background: transparent;
+      color: var(--blue);
+      border: 1.5px solid var(--blue-light);
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-family: var(--font);
+      margin-left: .3rem;
+    }
+
+    .del-ch-btn {
+      font-size: .72rem;
+      padding: .25rem .5rem;
+      background: transparent;
+      color: var(--red);
+      border: 1.5px solid #fecaca;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-family: var(--font);
+      margin-left: .3rem;
+    }
+
+    .del-ch-btn:hover {
+      background: var(--red-light);
+    }
+
+    .empty-state {
+      font-size: .82rem;
+      color: var(--text-light);
+      padding: 1rem 0;
+      text-align: center;
+      font-style: italic;
+    }
+
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 1.1rem;
+    }
+
+    .search-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1rem 1.1rem;
+    }
+
+    .search-wrap {
+      position: relative;
+    }
+
+    .search-wrap input {
+      padding-left: 2.2rem;
+      border-radius: 99px;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: .8rem;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: .9rem;
+      color: var(--text-muted);
+    }
+
+    .search-results {
+      margin-top: .75rem;
+      display: none;
+    }
+
+    .search-results.show {
+      display: block;
+    }
+
+    .search-result-item {
+      display: flex;
+      align-items: center;
+      gap: .65rem;
+      padding: .5rem .25rem;
+      border-bottom: 1px solid #f3f4f6;
+      cursor: pointer;
+      transition: background .15s;
+      border-radius: 6px;
+    }
+
+    .search-result-item:hover {
+      background: var(--surface);
+    }
+
+    .search-result-item:last-child {
+      border-bottom: none;
+    }
+
+    .s-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #a78bfa, #60a5fa);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      flex-shrink: 0;
+    }
+
+    .ranks-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.4rem;
+    }
+
+    .rank-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: .6rem 0;
+      border-bottom: 1px solid #f3f4f6;
+    }
+
+    .rank-row:last-child {
+      border-bottom: none;
+    }
+
+    .rank-name-btn {
+      font-family: var(--font);
+      font-weight: 600;
+      cursor: pointer;
+      background: none;
+      border: none;
+      color: var(--text);
+      font-size: .875rem;
+    }
+
+    .rank-name-btn:hover {
+      color: var(--blue);
+      text-decoration: underline;
+    }
+
+    /* Profile popup */
+    .profile-popup {
+      background: #fff;
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      width: 300px;
+      max-width: 95vw;
+      box-shadow: var(--shadow-lg);
+      text-align: center;
+      position: relative;
+    }
+
+    .profile-popup .close-x {
+      position: absolute;
+      top: .75rem;
+      right: .75rem;
+      background: none;
+      border: none;
+      font-size: 1.1rem;
+      cursor: pointer;
+      color: var(--text-muted);
+    }
+
+    .pp-av {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #a78bfa, #60a5fa);
+      margin: 0 auto .65rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.8rem;
+    }
+
+    .pp-name {
+      font-family: var(--font);
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: .2rem;
+    }
+
+    .pp-pts {
+      font-size: .85rem;
+      color: var(--text-muted);
+      margin-bottom: .5rem;
+      font-family: var(--font);
+    }
+
+    .pp-badges {
+      font-size: 1.3rem;
+      margin-bottom: .5rem;
+    }
+
+    .pp-streak {
+      font-size: .78rem;
+      color: var(--text-muted);
+      margin-bottom: .6rem;
+      font-family: var(--font);
+    }
+
+    .pp-note {
+      font-size: .78rem;
+      color: var(--text-muted);
+      font-style: italic;
+      border-top: 1px solid var(--border);
+      padding-top: .6rem;
+      margin-top: .4rem;
+    }
+
+    .pp-actions {
+      display: flex;
+      gap: .5rem;
+      justify-content: center;
+      margin-top: .9rem;
+    }
+  </style>
 </head>
+
 <body>
-<nav class="nav">
-  <a href="index.html" class="nav-brand"><svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>WeAchieve</a>
-  <div class="nav-links">
-    <a href="profile_achiever.html">Profile</a>
-    <a href="messages.html">Messages</a>
-    <a href="progress.html">Progress</a>
-    <a href="settings.html">Settings</a>
-  </div>
-</nav>
+  <nav class="nav">
+    <a href="index.html" class="nav-brand"><svg viewBox="0 0 24 24">
+        <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+      </svg>WeAchieve</a>
+    <div class="nav-links">
+      <a href="profile_achiever.html">Profile</a>
+      <a href="messages.html">Messages</a>
+      <a href="progress.html">Progress</a>
+      <a href="settings.html">Settings</a>
+    </div>
+  </nav>
 
-<div class="page-wrap">
-  <div class="left-col">
-    <div class="section-card">
-      <!-- TABS: All / Following / Mine -->
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.75rem;">
-        <span style="font-family:var(--font);font-size:1rem;font-weight:700;">Challenges</span>
-        <button class="add-btn" onclick="openPublishModal()">⊕ Add & Publish</button>
+  <div class="page-wrap">
+    <div class="left-col">
+      <div class="section-card">
+        <!-- TABS: All / Following / Mine -->
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.75rem;">
+          <span style="font-family:var(--font);font-size:1rem;font-weight:700;">Challenges</span>
+          <button class="add-btn" onclick="openPublishModal()">⊕ Add & Publish</button>
+        </div>
+        <div class="ch-tabs">
+          <button class="ch-tab active" onclick="switchChTab('all')" id="ctab-all">All Challenges</button>
+          <button class="ch-tab" onclick="switchChTab('following')" id="ctab-following">Following</button>
+          <button class="ch-tab" onclick="switchChTab('mine')" id="ctab-mine">My Challenges</button>
+        </div>
+        <div id="challengeContent"></div>
       </div>
-      <div class="ch-tabs">
-        <button class="ch-tab active" onclick="switchChTab('all')" id="ctab-all">All Challenges</button>
-        <button class="ch-tab" onclick="switchChTab('following')" id="ctab-following">Following</button>
-        <button class="ch-tab" onclick="switchChTab('mine')" id="ctab-mine">My Challenges</button>
+    </div>
+
+    <div class="right-col">
+      <div class="search-card">
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="text" placeholder="Search in WeAchieve..." id="searchInput" oninput="handleSearch(this.value)">
+        </div>
+        <div class="search-results" id="searchResults"></div>
       </div>
-      <div id="challengeContent"></div>
-    </div>
-  </div>
-
-  <div class="right-col">
-    <div class="search-card">
-      <div class="search-wrap">
-        <span class="search-icon">🔍</span>
-        <input type="text" placeholder="Search in WeAchieve..." id="searchInput" oninput="handleSearch(this.value)">
+      <div class="ranks-card">
+        <div class="sec-title">🏆 Ranks</div>
+        <div id="ranksList"></div>
       </div>
-      <div class="search-results" id="searchResults"></div>
-    </div>
-    <div class="ranks-card">
-      <div class="sec-title">🏆 Ranks</div>
-      <div id="ranksList"></div>
     </div>
   </div>
-</div>
 
-<!-- PUBLISH MODAL -->
-<div class="modal-overlay" id="publishModal" onclick="if(event.target===this)closePublish()">
-  <div class="modal" style="width:500px;">
-    <h3>Add & Publish Challenge</h3>
-    <div class="form-group"><label>Challenge Name *</label><input type="text" id="ch-name" placeholder="e.g. 30-Day Running"></div>
-    <div class="form-group"><label>Category *</label>
-      <select id="ch-cat" onchange="toggleCustomCat()">
-        <option value="">Select category...</option>
-        <option>Sport</option><option>Study</option><option>Health</option>
-        <option>Mindfulness</option><option>Nutrition</option><option>Other</option>
-      </select>
-      <div id="ch-cat-other" style="display:none;margin-top:.4rem;"><input type="text" id="ch-cat-custom" placeholder="Enter custom category"></div>
-    </div>
-    <div class="form-group"><label>Challenge Image</label>
-      <input type="file" id="ch-img" accept="image/*" onchange="previewImg(this)" style="padding:.4rem;">
-      <div id="ch-img-preview" style="display:none;margin-top:.5rem;"><img id="ch-img-thumb" style="width:100%;height:120px;object-fit:cover;border-radius:8px;"></div>
-    </div>
-    <div class="form-group"><label>Description (max 200 words) *</label>
-      <textarea id="ch-desc" rows="3" placeholder="Describe your challenge..." oninput="countWords(this)"></textarea>
-      <div style="font-size:.72rem;color:var(--text-muted);text-align:right;font-family:var(--font);"><span id="wordCount">0</span>/200 words</div>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;">
-      <div class="form-group"><label>Start Date *</label><input type="date" id="ch-start"></div>
-      <div class="form-group"><label>End Date *</label><input type="date" id="ch-end"></div>
-    </div>
-    <div class="modal-actions">
-      <button class="btn btn-outline btn-sm" onclick="closePublish()">Cancel</button>
-      <button class="btn btn-dark btn-sm" onclick="publishChallenge()">Publish</button>
-    </div>
-  </div>
-</div>
-
-<!-- CHALLENGE DETAIL MODAL -->
-<div class="modal-overlay" id="chDetailModal" onclick="if(event.target===this)closeChDetail()">
-  <div class="modal" style="width:500px;">
-    <div id="chDetailContent"></div>
-    <div class="modal-actions"><button class="btn btn-dark btn-sm" onclick="closeChDetail()">Close</button></div>
-  </div>
-</div>
-
-<!-- PROFILE POPUP -->
-<div class="modal-overlay" id="profilePopup" onclick="if(event.target===this)closeProfilePopup()">
-  <div class="profile-popup">
-    <button class="close-x" onclick="closeProfilePopup()">✕</button>
-    <div class="pp-av" id="ppAvatar">👩</div>
-    <div class="pp-name" id="ppName">User</div>
-    <div class="pp-pts" id="ppPts">0 pts</div>
-    <div class="pp-badges" id="ppBadges"></div>
-    <div class="pp-streak" id="ppStreak">🔥 0 day streak</div>
-    <div class="pp-note" id="ppNote"></div>
-    <div class="pp-actions">
-      <button class="btn btn-dark btn-sm" id="ppFriendBtn" onclick="sendFriendReq()">👥 Be Friends</button>
-      <button class="btn btn-outline btn-sm" onclick="closeProfilePopup()">Close</button>
+  <!-- PUBLISH MODAL -->
+  <div class="modal-overlay" id="publishModal" onclick="if(event.target===this)closePublish()">
+    <div class="modal" style="width:500px;">
+      <h3>Add & Publish Challenge</h3>
+      <div class="form-group"><label>Challenge Name *</label><input type="text" id="ch-name"
+          placeholder="e.g. 30-Day Running"></div>
+      <div class="form-group"><label>Category *</label>
+        <select id="ch-cat" onchange="toggleCustomCat()">
+          <option value="">Select category...</option>
+          <option>Sport</option>
+          <option>Study</option>
+          <option>Health</option>
+          <option>Mindfulness</option>
+          <option>Nutrition</option>
+          <option>Other</option>
+        </select>
+        <div id="ch-cat-other" style="display:none;margin-top:.4rem;"><input type="text" id="ch-cat-custom"
+            placeholder="Enter custom category"></div>
+      </div>
+      <div class="form-group"><label>Challenge Image</label>
+        <input type="file" id="ch-img" accept="image/*" onchange="previewImg(this)" style="padding:.4rem;">
+        <div id="ch-img-preview" style="display:none;margin-top:.5rem;"><img id="ch-img-thumb"
+            style="width:100%;height:120px;object-fit:cover;border-radius:8px;"></div>
+      </div>
+      <div class="form-group"><label>Description (max 200 words) *</label>
+        <textarea id="ch-desc" rows="3" placeholder="Describe your challenge..." oninput="countWords(this)"></textarea>
+        <div style="font-size:.72rem;color:var(--text-muted);text-align:right;font-family:var(--font);"><span
+            id="wordCount">0</span>/200 words</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;">
+        <div class="form-group"><label>Start Date *</label><input type="date" id="ch-start"></div>
+        <div class="form-group"><label>End Date *</label><input type="date" id="ch-end"></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-outline btn-sm" onclick="closePublish()">Cancel</button>
+        <button class="btn btn-dark btn-sm" onclick="publishChallenge()">Publish</button>
+      </div>
     </div>
   </div>
-</div>
 
-<script src="app.js"></script>
-<script>
-// ── Challenge data ──
-let allChallenges=[
-  {id:1,name:'Yoga L1',cat:'Sport',byId:99,by:'Irina',followers:75,following:false,mine:false,desc:'A beginner yoga program to improve flexibility and mindfulness.',img:'',start:'2026-01-01',end:'2026-03-31'},
-  {id:2,name:'IELTS Prep',cat:'Study',byId:99,by:'Ali',followers:60,following:true,mine:false,desc:'Prepare for IELTS with daily study goals and practice tests.',img:'',start:'2026-02-01',end:'2026-04-30'},
-  {id:3,name:'HSK Prep',cat:'Study',by:'Steven',byId:99,followers:12,following:false,mine:false,desc:'Chinese HSK exam preparation program for beginners.',img:'',start:'2026-04-01',end:'2026-06-30'},
-  {id:4,name:'30-Day Run',cat:'Sport',byId:1,by:'You',followers:3,following:false,mine:true,desc:'Run every day for 30 days. Track your distance and improve stamina.',img:'',start:'2026-04-01',end:'2026-04-30'},
-];
-let chIdCounter=10;
-let chImgData='';
-let activeChTab='all';
-let selectedUserId=null;
+  <!-- CHALLENGE DETAIL MODAL -->
+  <div class="modal-overlay" id="chDetailModal" onclick="if(event.target===this)closeChDetail()">
+    <div class="modal" style="width:500px;">
+      <div id="chDetailContent"></div>
+      <div class="modal-actions"><button class="btn btn-dark btn-sm" onclick="closeChDetail()">Close</button></div>
+    </div>
+  </div>
 
-// ── Tab switch ──
-function switchChTab(tab){
-  activeChTab=tab;
-  ['all','following','mine'].forEach(t=>{
-    document.getElementById('ctab-'+t).classList.toggle('active',t===tab);
-  });
-  renderChallenges();
-}
+  <!-- PROFILE POPUP -->
+  <div class="modal-overlay" id="profilePopup" onclick="if(event.target===this)closeProfilePopup()">
+    <div class="profile-popup">
+      <button class="close-x" onclick="closeProfilePopup()">✕</button>
+      <div class="pp-av" id="ppAvatar">👩</div>
+      <div class="pp-name" id="ppName">User</div>
+      <div class="pp-pts" id="ppPts">0 pts</div>
+      <div class="pp-badges" id="ppBadges"></div>
+      <div class="pp-streak" id="ppStreak">🔥 0 day streak</div>
+      <div class="pp-note" id="ppNote"></div>
+      <div class="pp-actions">
+        <button class="btn btn-dark btn-sm" id="ppFriendBtn" onclick="sendFriendReq()">👥 Be Friends</button>
+        <button class="btn btn-outline btn-sm" onclick="closeProfilePopup()">Close</button>
+      </div>
+    </div>
+  </div>
 
-function renderChallenges(){
-  let filtered=allChallenges;
-  if(activeChTab==='following') filtered=allChallenges.filter(c=>c.following);
-  if(activeChTab==='mine') filtered=allChallenges.filter(c=>c.mine);
-  const el=document.getElementById('challengeContent');
-  if(!filtered.length){
-    el.innerHTML=`<div class="empty-state">${activeChTab==='following'?'You are not following any challenges yet.':activeChTab==='mine'?'You have not published any challenges yet.':'No challenges found.'}</div>`;
-    return;
-  }
-  el.innerHTML=`<table class="ch-table">
+  <script src="http://localhost:5000/socket.io/socket.io.js"></script>
+  <script src="app.js"></script>
+  <script>
+    const API = 'http://localhost:5000/api';
+    const socket = io('http://localhost:5000');
+
+    // ── Challenge data ──
+    let allChallenges = [];
+    let chIdCounter = 10;
+    let chImgData = '';
+    let activeChTab = 'all';
+    let selectedUserId = null;
+
+    // ── Tab switch ──
+    function switchChTab(tab) {
+      activeChTab = tab;
+      ['all', 'following', 'mine'].forEach(t => {
+        document.getElementById('ctab-' + t).classList.toggle('active', t === tab);
+      });
+      renderChallenges();
+    }
+
+    function renderChallenges() {
+      let filtered = allChallenges;
+      if (activeChTab === 'following') filtered = allChallenges.filter(c => c.following);
+      if (activeChTab === 'mine') filtered = allChallenges.filter(c => c.mine);
+      const el = document.getElementById('challengeContent');
+      if (!filtered.length) {
+        el.innerHTML = `<div class="empty-state">${activeChTab === 'following' ? 'You are not following any challenges yet.' : activeChTab === 'mine' ? 'You have not published any challenges yet.' : 'No challenges found.'}</div>`;
+        return;
+      }
+      el.innerHTML = `<table class="ch-table">
     <thead><tr><th>#</th><th>Challenge</th><th>Category</th><th>By</th><th>Followers</th><th></th></tr></thead>
-    <tbody>${filtered.map((c,i)=>`
+    <tbody>${filtered.map((c, i) => `
       <tr>
-        <td style="font-size:.75rem;color:var(--text-muted);">${i+1}</td>
+        <td style="font-size:.75rem;color:var(--text-muted);">${i + 1}</td>
         <td><strong>${c.name}</strong></td>
         <td><span class="cat-badge">${c.cat}</span></td>
-        <td style="font-size:.8rem;">${c.mine?'<strong>You</strong>':c.by}</td>
+        <td style="font-size:.8rem;">${c.mine ? '<strong>You</strong>' : c.by}</td>
         <td style="font-family:var(--font);font-weight:600;">${c.followers}</td>
         <td style="white-space:nowrap;">
-          ${!c.mine?`<button class="follow-btn ${c.following?'following':''}" onclick="toggleFollow(${c.id})">${c.following?'✓ Following':'+ Follow'}</button>`:'<span style="font-size:.72rem;color:var(--accent-dark);font-family:var(--font);font-weight:600;">Mine</span>'}
+          ${!c.mine ? `<button class="follow-btn ${c.following ? 'following' : ''}" onclick="toggleFollow(${c.id})">${c.following ? '✓ Following' : '+ Follow'}</button>` : '<span style="font-size:.72rem;color:var(--accent-dark);font-family:var(--font);font-weight:600;">Mine</span>'}
           <button class="view-btn" onclick="viewChallenge(${c.id})">View</button>
-          ${c.mine?`<button class="del-ch-btn" onclick="deleteChallenge(${c.id})">Delete</button>`:''}
+          ${c.mine ? `<button class="del-ch-btn" onclick="deleteChallenge(${c.id})">Delete</button>` : ''}
         </td>
       </tr>`).join('')}
     </tbody></table>`;
-}
+    }
 
-function toggleFollow(id){
-  const c=allChallenges.find(x=>x.id===id);if(!c)return;
-  c.following=!c.following;
-  c.followers+=c.following?1:-1;
-  // FETCH WIRING:
-  // try {
-  //   if (c.following) { await apiCall('POST', `/challenges/${id}/follow`); }
-  //   else { await apiCall('DELETE', `/challenges/${id}/follow`); }
-  // } catch(e) { c.following = !c.following; c.followers += c.following ? 1 : -1; }
-  renderChallenges();
-  showToast(c.following?`Following "${c.name}" 🎯`:`Unfollowed "${c.name}"`);
-}
-function deleteChallenge(id){
-  allChallenges=allChallenges.filter(x=>x.id!==id);
-  // FETCH WIRING:
-  // try { await apiCall('DELETE', `/challenges/${id}`); } catch(e){}
-  renderChallenges();showToast('Challenge deleted');
-}
+    async function toggleFollow(id) {
+      const c = allChallenges.find(x => x.id === id); if (!c) return;
+      const oldVal = c.following;
+      c.following = !c.following;
+      c.followers += c.following ? 1 : -1;
+      renderChallenges();
+      try {
+        await fetch(API + `/challenges/${id}/follow`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
+          body: JSON.stringify({ action: c.following ? 'follow' : 'unfollow' })
+        });
+        showToast(c.following ? `Following "${c.name}" 🎯` : `Unfollowed "${c.name}"`);
+      } catch (e) {
+        c.following = oldVal; c.followers += c.following ? 1 : -1; renderChallenges();
+      }
+    }
+    async function deleteChallenge(id) {
+      try {
+        const res = await fetch(API + `/challenges/${id}`, { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + getToken() } });
+        if (res.ok) { showToast('Challenge deleted'); }
+      } catch (e) { }
+    }
 
-function viewChallenge(id){
-  const c=allChallenges.find(x=>x.id===id);if(!c)return;
-  const imgHtml=c.img?`<img src="${c.img}" style="width:100%;height:160px;object-fit:cover;border-radius:8px;margin-bottom:.75rem;">`
-    :`<div style="width:100%;height:100px;background:#e5e7eb;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:2.5rem;margin-bottom:.75rem;">🏃</div>`;
-  document.getElementById('chDetailContent').innerHTML=`
+    function viewChallenge(id) {
+      const c = allChallenges.find(x => x.id === id); if (!c) return;
+      const imgHtml = c.img ? `<img src="${c.img}" style="width:100%;height:160px;object-fit:cover;border-radius:8px;margin-bottom:.75rem;">`
+        : `<div style="width:100%;height:100px;background:#e5e7eb;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:2.5rem;margin-bottom:.75rem;">🏃</div>`;
+      const sd = new Date(c.start).toLocaleDateString();
+      const ed = new Date(c.end).toLocaleDateString();
+      document.getElementById('chDetailContent').innerHTML = `
     ${imgHtml}
     <h3 style="font-family:var(--font);margin-bottom:.5rem;">${c.name}</h3>
     <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.75rem;">
@@ -235,137 +552,193 @@ function viewChallenge(id){
       <span style="font-size:.75rem;color:var(--text-muted);font-family:var(--font);">By <strong>${c.by}</strong></span>
       <span style="font-size:.75rem;color:var(--text-muted);font-family:var(--font);">👥 ${c.followers} followers</span>
     </div>
-    <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:.75rem;line-height:1.6;">${c.desc||'No description.'}</p>
+    <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:.75rem;line-height:1.6;">${c.desc || 'No description.'}</p>
     <div style="display:flex;gap:1rem;font-size:.8rem;color:var(--text-muted);font-family:var(--font);">
-      <div>📅 <strong>Start:</strong> ${c.start}</div>
-      <div>🏁 <strong>End:</strong> ${c.end}</div>
+      <div>📅 <strong>Start:</strong> ${sd}</div>
+      <div>🏁 <strong>End:</strong> ${ed}</div>
     </div>`;
-  document.getElementById('chDetailModal').classList.add('open');
-}
-function closeChDetail(){document.getElementById('chDetailModal').classList.remove('open');}
+      document.getElementById('chDetailModal').classList.add('open');
+    }
+    function closeChDetail() { document.getElementById('chDetailModal').classList.remove('open'); }
 
-// ── Ranks ──
-function renderRanks(){
-  const sorted=[...MOCK_USERS].sort((a,b)=>b.pts-a.pts);
-  const rankBadge=['⭐','🥇','🥈','🥉'];
-  document.getElementById('ranksList').innerHTML=sorted.map((u,i)=>`
+    let communityUsers = [];
+    let rankedFriends = [];
+
+    async function loadCommunity() {
+      try {
+        const res = await fetch(API + '/users', { headers: { 'Authorization': 'Bearer ' + getToken() } });
+        if (res.ok) {
+          const d = await res.json();
+          communityUsers = d.users;
+        }
+      } catch (e) { }
+    }
+
+    async function loadRanks() {
+      try {
+        const res = await fetch(API + '/friends', { headers: { 'Authorization': 'Bearer ' + getToken() } });
+        if (res.ok) {
+          const d = await res.json();
+          rankedFriends = d.friends;
+          const u = getUser();
+          if (u) {
+            // Push yourself to comparing list
+            rankedFriends.push({ id: u.id, name: u.firstName + ' ' + u.lastName + ' (You)', avatar: '🔥', pts: u.points || 0 });
+          }
+          renderRanks();
+        }
+      } catch (e) { }
+    }
+
+
+    function renderRanks() {
+      const sorted = [...rankedFriends].sort((a, b) => b.pts - a.pts);
+      const rankBadge = ['⭐', '🥇', '🥈', '🥉'];
+      document.getElementById('ranksList').innerHTML = sorted.map((u, i) => `
     <div class="rank-row">
       <div style="display:flex;align-items:center;gap:.5rem;">
-        <span style="font-size:.8rem;color:var(--text-muted);font-family:var(--font);width:16px;">${i+1}.</span>
+        <span style="font-size:.8rem;color:var(--text-muted);font-family:var(--font);width:16px;">${i + 1}.</span>
         <button class="rank-name-btn" onclick="showProfilePopup(${u.id})">${u.name}</button>
       </div>
       <div style="display:flex;align-items:center;gap:.4rem;">
         <span style="font-size:.78rem;color:var(--text-muted);font-family:var(--font);">${u.pts.toLocaleString()}</span>
-        <span>${rankBadge[i]||'🎖️'}</span>
+        <span>${rankBadge[i] || '🎖️'}</span>
       </div>
     </div>`).join('');
-}
+    }
 
-// ── Search ──
-function handleSearch(val){
-  const res=document.getElementById('searchResults');
-  if(!val.trim()){res.classList.remove('show');return;}
-  const filtered=MOCK_USERS.filter(u=>u.name.toLowerCase().includes(val.toLowerCase()));
-  if(!filtered.length){res.innerHTML='<div style="font-size:.82rem;color:var(--text-muted);padding:.4rem;">No users found</div>';res.classList.add('show');return;}
-  res.innerHTML=filtered.map(u=>`
+    // ── Search ──
+    function handleSearch(val) {
+      const res = document.getElementById('searchResults');
+      if (!val.trim()) { res.classList.remove('show'); return; }
+      const filtered = communityUsers.filter(u => u.name.toLowerCase().includes(val.toLowerCase()));
+      if (!filtered.length) { res.innerHTML = '<div style="font-size:.82rem;color:var(--text-muted);padding:.4rem;">No users found</div>'; res.classList.add('show'); return; }
+      res.innerHTML = filtered.map(u => `
     <div class="search-result-item" onclick="showProfilePopup(${u.id})">
       <div class="s-avatar">${u.avatar}</div>
       <div><div style="font-family:var(--font);font-size:.85rem;font-weight:600;">${u.name}</div>
         <div style="font-size:.73rem;color:var(--text-muted);">${u.pts.toLocaleString()} pts</div></div>
-      <span class="dot ${u.online?'dot-green':'dot-red'}" style="margin-left:auto;"></span>
+      <span class="dot ${u.online ? 'dot-green' : 'dot-red'}" style="margin-left:auto;"></span>
     </div>`).join('');
-  res.classList.add('show');
-}
+      res.classList.add('show');
+    }
 
-// ── Profile popup ──
-function showProfilePopup(userId){
-  const u=MOCK_USERS.find(x=>x.id===userId);if(!u)return;
-  selectedUserId=userId;
-  document.getElementById('ppAvatar').textContent=u.avatar;
-  document.getElementById('ppName').textContent=u.name;
-  document.getElementById('ppPts').textContent=u.pts.toLocaleString()+' pts';
-  document.getElementById('ppBadges').textContent=(u.badges||[]).join(' ')||'—';
-  document.getElementById('ppStreak').textContent='🔥 '+u.streak+' day streak';
-  document.getElementById('ppNote').textContent=u.note||'';
-  // Check if request already sent
-  const sentRequests=JSON.parse(localStorage.getItem('wa_sent_requests')||'[]');
-  const alreadySent=sentRequests.includes(userId);
-  const btn=document.getElementById('ppFriendBtn');
-  btn.textContent=alreadySent?'✅ Request Sent':'👥 Be Friends';
-  btn.disabled=alreadySent;
-  btn.style.opacity=alreadySent?'.6':'1';
-  btn.onclick=sendFriendReq;
-  document.getElementById('profilePopup').classList.add('open');
-}
-function closeProfilePopup(){document.getElementById('profilePopup').classList.remove('open');selectedUserId=null;}
-function sendFriendReq(){
-  if(!selectedUserId)return;
-  const u=MOCK_USERS.find(x=>x.id===selectedUserId);if(!u)return;
-  const sentRequests=JSON.parse(localStorage.getItem('wa_sent_requests')||'[]');
-  if(sentRequests.includes(selectedUserId)){showToast('Request already sent!','error');return;}
-  sentRequests.push(selectedUserId);
-  localStorage.setItem('wa_sent_requests',JSON.stringify(sentRequests));
-  // FETCH: POST /api/friends/request
-  fetch('http://localhost:5000/api/friends/request', {
-    method:'POST',
-    headers:{'Content-Type':'application/json','Authorization':'Bearer '+getToken()},
-    body:JSON.stringify({toUserId:selectedUserId})
-  }).catch(()=>{}); // fails silently until backend is ready
-  showToast('Friend request sent to '+u.name+'! 👥');
-  const btn=document.getElementById('ppFriendBtn');
-  btn.textContent='✅ Request Sent';
-  btn.disabled=true;
-  btn.style.opacity='.6';
-}
+    // ── Profile popup ──
+    function showProfilePopup(userId) {
+      const u = communityUsers.find(x => x.id === userId); if (!u) return;
+      selectedUserId = userId;
+      document.getElementById('ppAvatar').textContent = u.avatar;
+      document.getElementById('ppName').textContent = u.name;
+      document.getElementById('ppPts').textContent = u.pts.toLocaleString() + ' pts';
+      document.getElementById('ppBadges').textContent = (u.badges || []).join(' ') || '—';
+      document.getElementById('ppStreak').textContent = '🔥 ' + (u.streak || 0) + ' day streak';
+      document.getElementById('ppNote').textContent = u.note || '';
 
-// ── Publish modal ──
-function openPublishModal(){
-  document.getElementById('publishModal').classList.add('open');
-  ['ch-name','ch-desc'].forEach(id=>document.getElementById(id).value='');
-  document.getElementById('ch-cat').value='';
-  document.getElementById('ch-start').value='';
-  document.getElementById('ch-end').value='';
-  document.getElementById('ch-img-preview').style.display='none';
-  document.getElementById('ch-cat-other').style.display='none';
-  document.getElementById('wordCount').textContent='0';
-  chImgData='';
-  setTimeout(()=>document.getElementById('ch-name').focus(),80);
-}
-function closePublish(){document.getElementById('publishModal').classList.remove('open');}
-function toggleCustomCat(){document.getElementById('ch-cat-other').style.display=document.getElementById('ch-cat').value==='Other'?'block':'none';}
-function countWords(ta){
-  const w=ta.value.trim().split(/\s+/).filter(x=>x).length;
-  document.getElementById('wordCount').textContent=w;
-  if(w>200)ta.value=ta.value.split(/\s+/).slice(0,200).join(' ');
-}
-function previewImg(input){
-  if(!input.files||!input.files[0])return;
-  const r=new FileReader();
-  r.onload=e=>{chImgData=e.target.result;document.getElementById('ch-img-thumb').src=chImgData;document.getElementById('ch-img-preview').style.display='block';};
-  r.readAsDataURL(input.files[0]);
-}
-function publishChallenge(){
-  const name=document.getElementById('ch-name').value.trim();
-  let cat=document.getElementById('ch-cat').value;
-  if(cat==='Other')cat=document.getElementById('ch-cat-custom').value.trim()||'Other';
-  const desc=document.getElementById('ch-desc').value.trim();
-  const start=document.getElementById('ch-start').value;
-  const end=document.getElementById('ch-end').value;
-  if(!name||!cat||!desc||!start||!end){showToast('Please fill all required fields','error');return;}
-  const u=getUser();
-  const newCh={id:chIdCounter++,name,cat,byId:u?.id||1,by:u?.firstName||'You',followers:0,following:false,mine:true,desc,img:chImgData,start,end};
-  allChallenges.unshift(newCh);
-  // FETCH WIRING:
-  // try {
-  //   const d = await apiCall('POST', '/challenges', { name, category: cat, description: desc, startDate: start, endDate: end });
-  //   newCh.id = d.id;
-  // } catch(e) { showToast('Error publishing challenge', 'error'); return; }
-  renderChallenges();closePublish();
-  showToast(`✅ "${name}" published!`);
-}
+      const sentRequests = JSON.parse(localStorage.getItem('wa_sent_requests') || '[]');
+      const alreadySent = sentRequests.includes(userId);
+      const btn = document.getElementById('ppFriendBtn');
+      btn.textContent = alreadySent ? '✅ Request Sent' : '👥 Be Friends';
+      btn.disabled = alreadySent;
+      btn.style.opacity = alreadySent ? '.6' : '1';
+      btn.onclick = sendFriendReq;
+      document.getElementById('profilePopup').classList.add('open');
+    }
+    function closeProfilePopup() { document.getElementById('profilePopup').classList.remove('open'); selectedUserId = null; }
+    async function sendFriendReq() {
+      if (!selectedUserId) return;
+      const u = communityUsers.find(x => x.id === selectedUserId); if (!u) return;
 
-renderChallenges();renderRanks();
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePublish();closeChDetail();closeProfilePopup();}});
-</script>
+      try {
+        const res = await fetch('http://localhost:5000/api/friends/request', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
+          body: JSON.stringify({ toUserId: selectedUserId })
+        });
+        if (res.ok) {
+          showToast('Friend request sent to ' + u.name + '! 👥');
+          const sentRequests = JSON.parse(localStorage.getItem('wa_sent_requests') || '[]');
+          sentRequests.push(selectedUserId);
+          localStorage.setItem('wa_sent_requests', JSON.stringify(sentRequests));
+
+          const btn = document.getElementById('ppFriendBtn');
+          btn.textContent = '✅ Request Sent';
+          btn.disabled = true;
+          btn.style.opacity = '.6';
+        } else {
+          const err = await res.json();
+          showToast(err.message, 'error');
+        }
+      } catch (e) { showToast('Error connecting to server', 'error'); }
+    }
+
+    // ── Publish modal ──
+    function openPublishModal() {
+      document.getElementById('publishModal').classList.add('open');
+      ['ch-name', 'ch-desc'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('ch-cat').value = '';
+      document.getElementById('ch-start').value = '';
+      document.getElementById('ch-end').value = '';
+      document.getElementById('ch-img-preview').style.display = 'none';
+      document.getElementById('ch-cat-other').style.display = 'none';
+      document.getElementById('wordCount').textContent = '0';
+      chImgData = '';
+      setTimeout(() => document.getElementById('ch-name').focus(), 80);
+    }
+    function closePublish() { document.getElementById('publishModal').classList.remove('open'); }
+    function toggleCustomCat() { document.getElementById('ch-cat-other').style.display = document.getElementById('ch-cat').value === 'Other' ? 'block' : 'none'; }
+    function countWords(ta) {
+      const w = ta.value.trim().split(/\s+/).filter(x => x).length;
+      document.getElementById('wordCount').textContent = w;
+      if (w > 200) ta.value = ta.value.split(/\s+/).slice(0, 200).join(' ');
+    }
+    function previewImg(input) {
+      if (!input.files || !input.files[0]) return;
+      const r = new FileReader();
+      r.onload = e => { chImgData = e.target.result; document.getElementById('ch-img-thumb').src = chImgData; document.getElementById('ch-img-preview').style.display = 'block'; };
+      r.readAsDataURL(input.files[0]);
+    }
+    async function publishChallenge() {
+      const name = document.getElementById('ch-name').value.trim();
+      let cat = document.getElementById('ch-cat').value;
+      if (cat === 'Other') cat = document.getElementById('ch-cat-custom').value.trim() || 'Other';
+      const desc = document.getElementById('ch-desc').value.trim();
+      const start = document.getElementById('ch-start').value;
+      const end = document.getElementById('ch-end').value;
+      if (!name || !cat || !desc || !start || !end) { showToast('Please fill all required fields', 'error'); return; }
+
+      try {
+        const res = await fetch(API + '/challenges', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
+          body: JSON.stringify({ name, category: cat, description: desc, startDate: start, endDate: end, imageData: chImgData })
+        });
+        if (res.ok) {
+          showToast(`✅ "${name}" published!`);
+          closePublish();
+        } else {
+          showToast('Error publishing logic.', 'error');
+        }
+      } catch (e) { showToast('Error connecting to backend', 'error'); }
+    }
+
+    async function loadChallenges() {
+      try {
+        const res = await fetch(API + '/challenges', { headers: { 'Authorization': 'Bearer ' + getToken() } });
+        if (res.ok) {
+          const d = await res.json();
+          allChallenges = d.challenges;
+          renderChallenges();
+        }
+      } catch (e) { }
+    }
+
+    socket.on('challenges_updated', () => loadChallenges());
+
+    loadCommunity();
+    loadRanks();
+    loadChallenges();
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { closePublish(); closeChDetail(); closeProfilePopup(); } });
+  </script>
 </body>
+
 </html>

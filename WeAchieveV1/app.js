@@ -86,13 +86,8 @@ async function incrementStreak() {
   // try { await apiCall('PATCH', '/users/streak'); } catch(e){}
 }
 
-// ── Friends & Requests ──
-function getFriends()        { return JSON.parse(localStorage.getItem('wa_friends') || '[]'); }
-function getFriendRequests() { return JSON.parse(localStorage.getItem('wa_requests') || '[]'); }
-function addFriendRequest(user) {
-  const reqs = getFriendRequests();
-  if (!reqs.find(r => r.id === user.id)) { reqs.push(user); localStorage.setItem('wa_requests', JSON.stringify(reqs)); }
-}
+// ── Friends & Requests (moved logic to individual pages or API) ──
+// Data removed. Use real API calls.
 
 // ── Toast notification ──
 function showToast(msg, type = 'success') {
@@ -108,12 +103,3 @@ function showToast(msg, type = 'success') {
   setTimeout(() => toast.classList.remove('show'), 3500);
 }
 
-// ── Community mock users (replaced by GET /api/users in real app) ──
-const MOCK_USERS = [
-  { id:1, name:'Helena Hills',  avatar:'👩',  pts:15860, streak:12, badges:['🥇','🥈','🥉'], note:'"You don\'t have to be great to start."', online:true },
-  { id:2, name:'Yasmine K.',    avatar:'👱‍♀️', pts:95600, streak:30, badges:['⭐','🥇'],       note:'"Discipline beats motivation."',           online:false },
-  { id:3, name:'Finch R.',      avatar:'🧑',  pts:86512, streak:21, badges:['🥇','🥈'],       note:'"One step at a time."',                   online:true },
-  { id:4, name:'Carlo Emilio',  avatar:'😎',  pts:12000, streak:5,  badges:['🥉'],            note:'"Keep pushing."',                         online:false },
-  { id:5, name:'Oscar Davis',   avatar:'👨',  pts:8500,  streak:3,  badges:[],                note:'"Progress not perfection."',             online:true },
-  { id:6, name:'Micheal B.',    avatar:'🧔',  pts:25000, streak:15, badges:['🥇'],            note:'"Last lap matters most."',               online:false },
-];

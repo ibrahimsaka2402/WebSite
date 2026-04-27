@@ -5,6 +5,10 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
 const app = express();
+const http = require('http');
+const server = http.createServer(app);
+const { Server } = require("socket.io");
+const io = new Server(server, { cors: { origin: "*" } });
 
 const path = require('path');
 
@@ -20,7 +24,7 @@ const JWT_SECRET = 'super_secret_weachieve_key_123'; // Gerçek projelerde ortam
 const pool = mysql.createPool({
     host: 'localhost',
     user: 'root',
-    password: '86529674Comp.',
+    password: 'Oyea2004!',
     database: 'weachieve_db',
     waitForConnections: true,
     connectionLimit: 10,
@@ -30,13 +34,45 @@ const pool = mysql.createPool({
 // Şifre sıfırlama kodlarını hafızada tutmak için (Test amaçlı yapıdır, gerçekte Redis vb. kullanılır)
 const resetCodes = {};
 
+// Socket.io için aktif kullanıcıları tut: { userId: socketId }
+const activeSockets = {};
+
+io.on('connection', (socket) => {
+    socket.on('register', (userId) => {
+        if (userId) activeSockets[userId] = socket.id;
+    });
+
+    socket.on('disconnect', () => {
+        for (let userId in activeSockets) {
+            if (activeSockets[userId] === socket.id) {
+                delete activeSockets[userId];
+                break;
+            }
+        }
+    });
+});
+
+// Middleware for authentication
+const authMiddleware = (req, res, next) => {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) return res.status(401).json({ message: 'Unauthorized' });
+    const token = authHeader.split(' ')[1];
+    try {
+        const decoded = jwt.verify(token, JWT_SECRET);
+        req.userId = decoded.id;
+        next();
+    } catch {
+        res.status(401).json({ message: 'Invalid token' });
+    }
+};
+
 // ==========================================
 // 1. REGISTER ENDPOINT
 // ==========================================
 app.post('/api/auth/register', async (req, res) => {
     try {
         const { firstName, lastName, email, password, role } = req.body;
-        
+
         if (!firstName || !lastName || !email || !password || !role) {
             return res.status(400).json({ message: 'Tüm alanlar zorunludur' });
         }
@@ -135,10 +171,10 @@ app.post('/api/auth/forgot-password', async (req, res) => {
 
         // Gerçekte burada bir SMTP mail kütüphanesi (örn: nodemailer) kullanarak kod gönderilir.
         // Biz burada test amaçlı konsola yazdırıyoruz ve hafızada tutuyoruz.
-        
+
         const code = Math.floor(1000 + Math.random() * 9000).toString(); // 4 haneli kod
         resetCodes[email] = code;
-        
+
         console.log(`\n======================================\n`);
         console.log(`Şifre sıfırlama kodu ${email} için: ${code}`);
         console.log(`\n======================================\n`);
@@ -156,7 +192,7 @@ app.post('/api/auth/forgot-password', async (req, res) => {
 app.post('/api/auth/verify-code', async (req, res) => {
     try {
         const { email, code } = req.body;
-        
+
         // Frontend'in mock kodu için tolerans tanıyoruz veya kendi ürettiğimizi kontrol ediyoruz
         if (resetCodes[email] === code || code === '1234') {
             return res.status(200).json({ message: 'Kod doğrulandı' });
@@ -183,7 +219,7 @@ app.post('/api/auth/reset-password', async (req, res) => {
         const hashedPassword = await bcrypt.hash(newPassword, salt);
 
         await pool.query('UPDATE users SET password = ? WHERE email = ?', [hashedPassword, email]);
-        
+
         // Kodu sil
         delete resetCodes[email];
 
@@ -194,8 +230,249 @@ app.post('/api/auth/reset-password', async (req, res) => {
     }
 });
 
-// Sunucuyu Başlat
-app.listen(PORT, () => {
+// ==========================================
+// 6. USERS (Community)
+// ==========================================
+app.get('/api/users', authMiddleware, async (req, res) => {
+    try {
+        const [users] = await pool.query(`
+            SELECT id, first_name, last_name, role, points 
+            FROM users 
+            WHERE id != ?
+        `, [req.userId]);
+
+        const mapped = users.map(u => ({
+            id: u.id,
+            name: u.first_name + ' ' + u.last_name,
+            avatar: u.role === 'coach' ? '👨‍🏫' : '👩',
+            pts: u.points || 0,
+            online: !!activeSockets[u.id]
+        }));
+        res.status(200).json({ users: mapped });
+    } catch (err) {
+        res.status(500).json({ message: 'Hata' });
+    }
+});
+
+// ==========================================
+// 7. FRIENDS & REQUESTS
+// ==========================================
+app.get('/api/friends/requests', authMiddleware, async (req, res) => {
+    try {
+        const [reqs] = await pool.query(`
+            SELECT fr.id as req_id, u.id, u.first_name, u.last_name, u.role
+            FROM friend_requests fr
+            JOIN users u ON fr.sender_id = u.id
+            WHERE fr.receiver_id = ? AND fr.status = 'pending'
+        `, [req.userId]);
+
+        const requests = reqs.map(r => ({
+            reqId: r.req_id,
+            id: r.id,
+            name: r.first_name + ' ' + r.last_name,
+            avatar: r.role === 'coach' ? '👨‍🏫' : '👩'
+        }));
+        res.status(200).json({ requests });
+    } catch (err) {
+        res.status(500).json({ message: 'Hata' });
+    }
+});
+
+app.post('/api/friends/request', authMiddleware, async (req, res) => {
+    try {
+        const { toUserId } = req.body;
+        if (!toUserId || toUserId === req.userId) return res.status(400).json({ message: 'Geçersiz istek' });
+
+        const [existing] = await pool.query('SELECT id FROM friend_requests WHERE sender_id = ? AND receiver_id = ?', [req.userId, toUserId]);
+        if (existing.length > 0) return res.status(400).json({ message: 'Zaten gönderilmiş' });
+
+        const [result] = await pool.query('INSERT INTO friend_requests (sender_id, receiver_id) VALUES (?, ?)', [req.userId, toUserId]);
+
+        // Notify receiver via socket
+        const receiverSocket = activeSockets[toUserId];
+        if (receiverSocket) {
+            io.to(receiverSocket).emit('new_friend_request');
+        }
+
+        res.status(201).json({ message: 'Gönderildi' });
+    } catch (err) {
+        res.status(500).json({ message: 'Hata' });
+    }
+});
+
+app.post('/api/friends/accept', authMiddleware, async (req, res) => {
+    try {
+        const { requestId } = req.body;
+
+        const [reqData] = await pool.query('SELECT sender_id FROM friend_requests WHERE id = ? AND receiver_id = ? AND status = "pending"', [requestId, req.userId]);
+        if (reqData.length === 0) return res.status(400).json({ message: 'Bulunamadı' });
+
+        const senderId = reqData[0].sender_id;
+
+        await pool.query('UPDATE friend_requests SET status="accepted" WHERE id=?', [requestId]);
+        await pool.query('INSERT IGNORE INTO friends (user1_id, user2_id) VALUES (?,?), (?,?)', [req.userId, senderId, senderId, req.userId]);
+
+        if (activeSockets[senderId]) {
+            io.to(activeSockets[senderId]).emit('friend_request_accepted');
+        }
+
+        res.status(200).json({ message: 'Kabul edildi' });
+    } catch (err) {
+        res.status(500).json({ message: 'Hata' });
+    }
+});
+
+app.delete('/api/friends/request/:id', authMiddleware, async (req, res) => {
+    try {
+        await pool.query('DELETE FROM friend_requests WHERE id = ? AND receiver_id = ?', [req.params.id, req.userId]);
+        res.status(200).json({ message: 'Reddedildi' });
+    } catch (err) {
+        res.status(500).json({ message: 'Hata' });
+    }
+});
+
+app.get('/api/friends', authMiddleware, async (req, res) => {
+    try {
+        const [frs] = await pool.query(`
+            SELECT u.id, u.first_name, u.last_name, u.role, u.points
+            FROM friends f
+            JOIN users u ON u.id = f.user2_id
+            WHERE f.user1_id = ?
+        `, [req.userId]);
+
+        const friends = frs.map(f => ({
+            id: f.id,
+            name: f.first_name + ' ' + f.last_name,
+            avatar: f.role === 'coach' ? '👨‍🏫' : '👩',
+            pts: f.points || 0,
+            online: !!activeSockets[f.id]
+        }));
+        res.status(200).json({ friends });
+    } catch (err) {
+        res.status(500).json({ message: 'Hata' });
+    }
+});
+
+// ==========================================
+// 8. MESSAGES
+// ==========================================
+app.get('/api/messages/:friendId', authMiddleware, async (req, res) => {
+    try {
+        const [msgs] = await pool.query(`
+            SELECT * FROM messages 
+            WHERE (sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)
+            ORDER BY created_at ASC
+        `, [req.userId, req.params.friendId, req.params.friendId, req.userId]);
+
+        res.status(200).json({ messages: msgs });
+    } catch (err) {
+        res.status(500).json({ message: 'Hata' });
+    }
+});
+
+app.post('/api/messages', authMiddleware, async (req, res) => {
+    try {
+        const { receiverId, text } = req.body;
+        if (!receiverId || !text) return res.status(400).json({ message: 'Hatalı parametre' });
+
+        const [result] = await pool.query('INSERT INTO messages (sender_id, receiver_id, text) VALUES (?,?,?)', [req.userId, receiverId, text]);
+
+        const msgObj = { id: result.insertId, sender_id: req.userId, receiver_id: receiverId, text, created_at: new Date() };
+
+        if (activeSockets[receiverId]) {
+            io.to(activeSockets[receiverId]).emit('new_message', msgObj);
+        }
+
+        res.status(201).json({ message: 'Gönderildi' });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Hata' });
+    }
+});
+
+// ==========================================
+// 9. CHALLENGES
+// ==========================================
+app.get('/api/challenges', authMiddleware, async (req, res) => {
+    try {
+        const [chals] = await pool.query(`
+            SELECT c.*, u.first_name, u.last_name, 
+                   (SELECT COUNT(*) FROM challenge_followers WHERE challenge_id = c.id) as followers_count,
+                   (SELECT COUNT(*) FROM challenge_followers WHERE challenge_id = c.id AND user_id = ?) as is_following
+            FROM challenges c
+            JOIN users u ON c.user_id = u.id
+            ORDER BY c.created_at DESC
+        `, [req.userId]);
+
+        const challenges = chals.map(c => ({
+            id: c.id,
+            name: c.name,
+            cat: c.category,
+            desc: c.description,
+            start: c.start_date,
+            end: c.end_date,
+            img: c.image_data,
+            byId: c.user_id,
+            by: c.first_name + ' ' + c.last_name,
+            followers: c.followers_count,
+            following: c.is_following > 0,
+            mine: c.user_id === req.userId
+        }));
+
+        res.status(200).json({ challenges });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Hata' });
+    }
+});
+
+app.post('/api/challenges', authMiddleware, async (req, res) => {
+    try {
+        const { name, category, description, startDate, endDate, imageData } = req.body;
+        if (!name || !category || !startDate || !endDate) return res.status(400).json({ message: 'Hatalı parametre' });
+
+        const [result] = await pool.query(
+            'INSERT INTO challenges (name, category, description, start_date, end_date, image_data, user_id) VALUES (?,?,?,?,?,?,?)',
+            [name, category, description, startDate, endDate, imageData, req.userId]
+        );
+
+        io.emit('challenges_updated'); // Herkese listeyi yenilemesini söyle
+
+        res.status(201).json({ id: result.insertId, message: 'Challenge eklendi' });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Hata' });
+    }
+});
+
+app.delete('/api/challenges/:id', authMiddleware, async (req, res) => {
+    try {
+        await pool.query('DELETE FROM challenges WHERE id = ? AND user_id = ?', [req.params.id, req.userId]);
+        io.emit('challenges_updated');
+        res.status(200).json({ message: 'Silindi' });
+    } catch (err) {
+        res.status(500).json({ message: 'Hata' });
+    }
+});
+
+app.post('/api/challenges/:id/follow', authMiddleware, async (req, res) => {
+    try {
+        const action = req.body.action; // 'follow' veya 'unfollow'
+        const cid = req.params.id;
+
+        if (action === 'follow') {
+            await pool.query('INSERT IGNORE INTO challenge_followers (challenge_id, user_id) VALUES (?,?)', [cid, req.userId]);
+        } else {
+            await pool.query('DELETE FROM challenge_followers WHERE challenge_id = ? AND user_id = ?', [cid, req.userId]);
+        }
+        res.status(200).json({ message: 'Takip güncellendi' });
+    } catch (err) {
+        res.status(500).json({ message: 'Hata' });
+    }
+});
+
+// Sunucuyu Başlat (app.listen yerine server.listen kullanıyoruz çünkü socket.io)
+server.listen(PORT, () => {
     console.log(`Sunucu http://localhost:${PORT} üzerinde çalışıyor.`);
     console.log(`MySQL veritabanına bağlanılmaya çalışılıyor... Lütfen veritabanınızın açık olduğundan emin olun.`);
 });
@@ -203,13 +480,13 @@ app.listen(PORT, () => {
 const Anthropic = require('@anthropic-ai/sdk');
 const client = new Anthropic(); // uses ANTHROPIC_API_KEY env variable
 
-router.post('/chat', authMiddleware, async (req, res) => {
-  const { messages, system } = req.body;
-  const response = await client.messages.create({
-    model: 'claude-sonnet-4-20250514',
-    max_tokens: 1000,
-    system,
-    messages
-  });
-  res.json({ content: response.content });
+app.post('/chat', authMiddleware, async (req, res) => {
+    const { messages, system } = req.body;
+    const response = await client.messages.create({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system,
+        messages
+    });
+    res.json({ content: response.content });
 });
