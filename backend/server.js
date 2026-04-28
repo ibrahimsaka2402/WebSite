@@ -779,15 +779,54 @@ app.delete('/api/habits/:id', authMiddleware, async (req, res) => {
 // PATCH Toggle Habit Done
 app.patch('/api/habits/:id/toggle', authMiddleware, async (req, res) => {
     try {
-        const [habit] = await pool.query('SELECT done FROM habits WHERE id = ?', [req.params.id]);
+        const [habit] = await pool.query('SELECT done FROM habits WHERE id = ? AND user_id = ?', [req.params.id, req.userId]);
         if (habit.length > 0) {
             const newDone = habit[0].done ? 0 : 1;
             await pool.query(
                 'UPDATE habits SET done = ?, notified = 0, last_completed_at = IF(? = 1, NOW(), last_completed_at) WHERE id = ?',
                 [newDone, newDone, req.params.id]
             );
+            
+            // Log history update
+            if (newDone === 1) {
+                await pool.query('INSERT IGNORE INTO habit_logs (habit_id, user_id, completed_date) VALUES (?, ?, CURDATE())', [req.params.id, req.userId]);
+            } else {
+                await pool.query('DELETE FROM habit_logs WHERE habit_id = ? AND user_id = ? AND completed_date = CURDATE()', [req.params.id, req.userId]);
+            }
         }
         res.status(200).json({ message: 'Durum güncellendi' });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Hata' });
+    }
+});
+
+// GET Habit Logs
+app.get('/api/habits/logs', authMiddleware, async (req, res) => {
+    try {
+        const [logs] = await pool.query('SELECT habit_id, DATE_FORMAT(completed_date, "%Y-%m-%d") as dateStr FROM habit_logs WHERE user_id = ?', [req.userId]);
+        res.status(200).json({ logs });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Hata' });
+    }
+});
+
+// POST Toggle Habit Log for ANY date (from Grid)
+app.post('/api/habits/:id/logs/toggle', authMiddleware, async (req, res) => {
+    try {
+        const { dateStr } = req.body;
+        if (!dateStr) return res.status(400).json({ message: 'Tarih gereklidir' });
+        
+        const [existing] = await pool.query('SELECT * FROM habit_logs WHERE habit_id = ? AND user_id = ? AND completed_date = ?', [req.params.id, req.userId, dateStr]);
+        
+        if (existing.length > 0) {
+            await pool.query('DELETE FROM habit_logs WHERE habit_id = ? AND user_id = ? AND completed_date = ?', [req.params.id, req.userId, dateStr]);
+            res.status(200).json({ message: 'Log silindi', action: 'deleted' });
+        } else {
+            await pool.query('INSERT INTO habit_logs (habit_id, user_id, completed_date) VALUES (?, ?, ?)', [req.params.id, req.userId, dateStr]);
+            res.status(201).json({ message: 'Log eklendi', action: 'created' });
+        }
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: 'Hata' });

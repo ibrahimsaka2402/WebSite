@@ -86,5 +86,43 @@ CREATE TABLE IF NOT EXISTS goals (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
+-- Todos (Günlük Görevler)
+CREATE TABLE IF NOT EXISTS todos (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    time VARCHAR(20),
+    priority VARCHAR(20) DEFAULT 'medium',
+    done TINYINT DEFAULT 0,
+    notified TINYINT DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- Habits (Alışkanlıklar)
+CREATE TABLE IF NOT EXISTS habits (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    interval_hours INT DEFAULT 6,
+    last_completed_at TIMESTAMP NULL,
+    done TINYINT DEFAULT 0,
+    notified TINYINT DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- Habit Logs (Alışkanlık Geçmişi)
+CREATE TABLE IF NOT EXISTS habit_logs (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    habit_id INT NOT NULL,
+    user_id INT NOT NULL,
+    completed_date DATE NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (habit_id) REFERENCES habits(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    UNIQUE KEY unique_log (habit_id, completed_date)
+);
+
 -- Örnek veri girişi (Opsiyonel)
 -- INSERT INTO users (first_name, last_name, email, password, role) VALUES ('Admin', 'User', 'admin@domain.com', 'haslanmis_sifre', 'coach');
