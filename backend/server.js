@@ -648,6 +648,233 @@ app.delete('/api/goals/:id', authMiddleware, async (req, res) => {
     }
 });
 
+// ==========================================
+// 11. PUSH NOTIFICATIONS & HABITS/TODOS API
+// ==========================================
+const webpush = require('web-push');
+
+const VAPID_PUBLIC_KEY = 'BPdzVa-soHwL73GQ2CJvdASpDA4ljINDflfewxVav5mCsB7PT82NMmhe0QBdwZqzAtYTXh2ig8GcBa5fRlDUH3M';
+const VAPID_PRIVATE_KEY = 'exgUiFjJebpvKQ2ixqt2knBEF3m2EGEh2_SmKZigUA8';
+
+webpush.setVapidDetails(
+    'mailto:example@yourdomain.org',
+    VAPID_PUBLIC_KEY,
+    VAPID_PRIVATE_KEY
+);
+
+// Get VAPID Public Key
+app.get('/api/notifications/vapid-public-key', (req, res) => {
+    res.status(200).json({ publicKey: VAPID_PUBLIC_KEY });
+});
+
+// Subscribe to Push Notifications
+app.post('/api/notifications/subscribe', authMiddleware, async (req, res) => {
+    try {
+        const subscription = req.body;
+        if (!subscription) return res.status(400).json({ message: 'Abonelik bilgisi eksik' });
+
+        const subscriptionStr = JSON.stringify(subscription);
+        
+        await pool.query(
+            'INSERT INTO push_subscriptions (user_id, subscription_data) VALUES (?, ?) ON DUPLICATE KEY UPDATE subscription_data = ?',
+            [req.userId, subscriptionStr, subscriptionStr]
+        );
+
+        res.status(201).json({ message: 'Abonelik başarıyla kaydedildi' });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Abonelik kaydedilemedi' });
+    }
+});
+
+// GET Todos
+app.get('/api/todos', authMiddleware, async (req, res) => {
+    try {
+        const [todos] = await pool.query('SELECT * FROM todos WHERE user_id = ? ORDER BY created_at DESC', [req.userId]);
+        res.status(200).json({ todos });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Hata' });
+    }
+});
+
+// POST Todo
+app.post('/api/todos', authMiddleware, async (req, res) => {
+    try {
+        const { name, time, priority } = req.body;
+        if (!name) return res.status(400).json({ message: 'Ad zorunludur' });
+
+        const [result] = await pool.query(
+            'INSERT INTO todos (user_id, name, time, priority) VALUES (?, ?, ?, ?)',
+            [req.userId, name, time || null, priority || 'medium']
+        );
+        res.status(201).json({ id: result.insertId, name, time, priority, done: 0 });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Hata' });
+    }
+});
+
+// DELETE Todo
+app.delete('/api/todos/:id', authMiddleware, async (req, res) => {
+    try {
+        await pool.query('DELETE FROM todos WHERE id = ? AND user_id = ?', [req.params.id, req.userId]);
+        res.status(200).json({ message: 'Silindi' });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Hata' });
+    }
+});
+
+// PATCH Toggle Todo Done
+app.patch('/api/todos/:id/toggle', authMiddleware, async (req, res) => {
+    try {
+        await pool.query('UPDATE todos SET done = IF(done = 1, 0, 1) WHERE id = ? AND user_id = ?', [req.params.id, req.userId]);
+        res.status(200).json({ message: 'Durum güncellendi' });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Hata' });
+    }
+});
+
+// GET Habits
+app.get('/api/habits', authMiddleware, async (req, res) => {
+    try {
+        const [habits] = await pool.query('SELECT * FROM habits WHERE user_id = ? ORDER BY created_at DESC', [req.userId]);
+        res.status(200).json({ habits });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Hata' });
+    }
+});
+
+// POST Habit
+app.post('/api/habits', authMiddleware, async (req, res) => {
+    try {
+        const { name, interval_hours } = req.body;
+        if (!name) return res.status(400).json({ message: 'Ad zorunludur' });
+
+        const [result] = await pool.query(
+            'INSERT INTO habits (user_id, name, interval_hours, last_completed_at) VALUES (?, ?, ?, NOW())',
+            [req.userId, name, interval_hours || 6]
+        );
+        res.status(201).json({ id: result.insertId, name, interval_hours, done: 0 });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Hata' });
+    }
+});
+
+// DELETE Habit
+app.delete('/api/habits/:id', authMiddleware, async (req, res) => {
+    try {
+        await pool.query('DELETE FROM habits WHERE id = ? AND user_id = ?', [req.params.id, req.userId]);
+        res.status(200).json({ message: 'Silindi' });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Hata' });
+    }
+});
+
+// PATCH Toggle Habit Done
+app.patch('/api/habits/:id/toggle', authMiddleware, async (req, res) => {
+    try {
+        const [habit] = await pool.query('SELECT done FROM habits WHERE id = ?', [req.params.id]);
+        if (habit.length > 0) {
+            const newDone = habit[0].done ? 0 : 1;
+            await pool.query(
+                'UPDATE habits SET done = ?, notified = 0, last_completed_at = IF(? = 1, NOW(), last_completed_at) WHERE id = ?',
+                [newDone, newDone, req.params.id]
+            );
+        }
+        res.status(200).json({ message: 'Durum güncellendi' });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Hata' });
+    }
+});
+
+// BACKGROUND CHECKER (Every 1 minute)
+setInterval(async () => {
+    try {
+        const [habits] = await pool.query(`
+            SELECT h.*, u.id as user_id 
+            FROM habits h 
+            JOIN users u ON h.user_id = u.id 
+            WHERE h.done = 0 AND h.notified = 0
+              AND (h.last_completed_at IS NULL OR h.last_completed_at < NOW() - INTERVAL h.interval_hours HOUR)
+        `);
+
+        for (let habit of habits) {
+            const [subs] = await pool.query('SELECT subscription_data FROM push_subscriptions WHERE user_id = ?', [habit.user_id]);
+            if (subs.length > 0) {
+                let sentSuccessfully = false;
+                for (let sub of subs) {
+                    try {
+                        const pushSubscription = JSON.parse(sub.subscription_data);
+                        const payload = JSON.stringify({
+                            title: 'Alışkanlık Hatırlatıcısı ⏳',
+                            body: `"${habit.name}" alışkanlığınızı gerçekleştirme zamanı geldi!`
+                        });
+                        await webpush.sendNotification(pushSubscription, payload);
+                        sentSuccessfully = true;
+                    } catch (e) {
+                        console.error("Habit push hatası:", e.message || e);
+                        if (e.statusCode === 410) {
+                            await pool.query('DELETE FROM push_subscriptions WHERE subscription_data = ?', [sub.subscription_data]);
+                        }
+                    }
+                }
+                if (sentSuccessfully) {
+                    await pool.query('UPDATE habits SET notified = 1 WHERE id = ?', [habit.id]);
+                }
+            }
+        }
+
+        const [todos] = await pool.query(`
+            SELECT t.*, u.id as user_id 
+            FROM todos t 
+            JOIN users u ON t.user_id = u.id 
+            WHERE t.done = 0 AND t.notified = 0 AND t.time IS NOT NULL AND t.time != ''
+        `);
+
+        const now = new Date();
+        const currentHours = now.getHours();
+        const currentMinutes = now.getMinutes();
+
+        for (let todo of todos) {
+            const [hours, minutes] = todo.time.split(':').map(Number);
+            if (hours < currentHours || (hours === currentHours && minutes <= currentMinutes)) {
+                const [subs] = await pool.query('SELECT subscription_data FROM push_subscriptions WHERE user_id = ?', [todo.user_id]);
+                if (subs.length > 0) {
+                    let sentSuccessfully = false;
+                    for (let sub of subs) {
+                        try {
+                            const pushSubscription = JSON.parse(sub.subscription_data);
+                            const payload = JSON.stringify({
+                                title: 'Görev Hatırlatıcısı 📋',
+                                body: `"${todo.name}" görevini henüz yapmadınız! Saati geçti.`
+                            });
+                            await webpush.sendNotification(pushSubscription, payload);
+                            sentSuccessfully = true;
+                        } catch (e) {
+                            console.error("Todo push hatası:", e.message || e);
+                            if (e.statusCode === 410) {
+                                await pool.query('DELETE FROM push_subscriptions WHERE subscription_data = ?', [sub.subscription_data]);
+                            }
+                        }
+                    }
+                    if (sentSuccessfully) {
+                        await pool.query('UPDATE todos SET notified = 1 WHERE id = ?', [todo.id]);
+                    }
+                }
+            }
+        }
+    } catch (err) {
+        console.error("Bildirim gönderme hatası:", err);
+    }
+}, 1 * 60 * 1000);
+
 // Sunucuyu Başlat (app.listen yerine server.listen kullanıyoruz çünkü socket.io)
 server.listen(PORT, () => {
     console.log(`Sunucu http://localhost:${PORT} üzerinde çalışıyor.`);
