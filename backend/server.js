@@ -3,6 +3,10 @@ const cors = require('cors');
 const mysql = require('mysql2/promise');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const { OAuth2Client } = require('google-auth-library');
+
+const GOOGLE_CLIENT_ID = '1022427267818-8cif5fgv8it5f4esg5bm6dll8las0bek.apps.googleusercontent.com';
+const googleClient = new OAuth2Client(GOOGLE_CLIENT_ID);
 
 const app = express();
 const http = require('http');
@@ -22,9 +26,9 @@ const JWT_SECRET = 'super_secret_weachieve_key_123'; // Gerçek projelerde ortam
 // MySQL Bağlantı Havuzu (Connection Pool)
 // NOT: Kendi MySQL yapılandırmanıza göre aşağıdaki bilgileri güncelleyiniz. (ör. XAMPP kullanıyorsanız user: 'root', password: '' genelde varsayılandır)
 const pool = mysql.createPool({
-    host: 'localhost',
+    host: '127.0.0.1',
     user: 'root',
-    password: 'Oyea2004!',
+    password: '1234',
     database: 'weachieve_db',
     waitForConnections: true,
     connectionLimit: 10,
@@ -162,7 +166,75 @@ app.post('/api/auth/login', async (req, res) => {
 });
 
 // ==========================================
-// 3. FORGOT PASSWORD (Kod Gönderme)
+// 3. GOOGLE LOGIN ENDPOINT
+// ==========================================
+app.post('/api/auth/google', async (req, res) => {
+    try {
+        const { credential } = req.body;
+        if (!credential) {
+            return res.status(400).json({ message: 'Google credential eksik' });
+        }
+
+        const ticket = await googleClient.verifyIdToken({
+            idToken: credential,
+            audience: GOOGLE_CLIENT_ID,
+        });
+        const payload = ticket.getPayload();
+        const { email, given_name, family_name } = payload;
+
+        // Kullanıcı var mı kontrol et
+        const [users] = await pool.query('SELECT * FROM users WHERE email = ?', [email]);
+        
+        let userRecord;
+
+        if (users.length === 0) {
+            // Kullanıcı yoksa, yeni oluştur (rastgele şifre atayarak)
+            const randomPassword = Math.random().toString(36).slice(-10) + Math.random().toString(36).slice(-10);
+            const salt = await bcrypt.genSalt(10);
+            const hashedPassword = await bcrypt.hash(randomPassword, salt);
+            
+            const role = 'achiever'; // Varsayılan rol
+
+            const [result] = await pool.query(
+                'INSERT INTO users (first_name, last_name, email, password, role) VALUES (?, ?, ?, ?, ?)',
+                [given_name || 'Google User', family_name || '', email, hashedPassword, role]
+            );
+
+            userRecord = {
+                id: result.insertId,
+                first_name: given_name || 'Google User',
+                last_name: family_name || '',
+                email: email,
+                role: role,
+                points: 0
+            };
+        } else {
+            userRecord = users[0];
+        }
+
+        const user = {
+            id: userRecord.id,
+            firstName: userRecord.first_name,
+            lastName: userRecord.last_name,
+            email: userRecord.email,
+            role: userRecord.role,
+            name: `${userRecord.first_name} ${userRecord.last_name}`,
+            points: userRecord.points || 0,
+            badges: [], 
+            streak: 0
+        };
+
+        const token = jwt.sign({ id: user.id }, JWT_SECRET, { expiresIn: '7d' });
+
+        res.status(200).json({ user, token, message: 'Google ile giriş başarılı' });
+    } catch (err) {
+        console.error("Google Auth Hatası:", err);
+        res.status(500).json({ message: 'Google ile giriş sırasında hata oluştu' });
+    }
+});
+
+// ==========================================
+// 4. FORGOT PASSWORD (Kod Gönderme)
 // ==========================================
 app.post('/api/auth/forgot-password', async (req, res) => {
     try {
@@ -468,6 +540,111 @@ app.post('/api/challenges/:id/follow', authMiddleware, async (req, res) => {
         res.status(200).json({ message: 'Takip güncellendi' });
     } catch (err) {
         res.status(500).json({ message: 'Hata' });
+    }
+});
+
+// ==========================================
+// 10. GOALS (Hedefler)
+// ==========================================
+
+// GET goals for a specific month & year
+app.get('/api/goals', authMiddleware, async (req, res) => {
+    try {
+        const month = parseInt(req.query.month); // 0-11
+        const year = parseInt(req.query.year);
+        if (isNaN(month) || isNaN(year)) return res.status(400).json({ message: 'month ve year parametreleri gereklidir' });
+
+        const [goals] = await pool.query(
+            'SELECT id, name, month, year, type, done FROM goals WHERE user_id = ? AND month = ? AND year = ? ORDER BY created_at ASC',
+            [req.userId, month, year]
+        );
+        res.status(200).json({ goals });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Hedefler alınamadı' });
+    }
+});
+
+// GET all goals for a specific year (for chart data)
+app.get('/api/goals/year', authMiddleware, async (req, res) => {
+    try {
+        const year = parseInt(req.query.year);
+        if (isNaN(year)) return res.status(400).json({ message: 'year parametresi gereklidir' });
+
+        const [goals] = await pool.query(
+            'SELECT id, name, month, year, type, done FROM goals WHERE user_id = ? AND year = ? ORDER BY month ASC, created_at ASC',
+            [req.userId, year]
+        );
+        res.status(200).json({ goals });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Hedefler alınamadı' });
+    }
+});
+
+// POST create a goal
+app.post('/api/goals', authMiddleware, async (req, res) => {
+    try {
+        const { name, month, year, type } = req.body;
+        if (!name || month === undefined || !year) return res.status(400).json({ message: 'name, month ve year gereklidir' });
+
+        const [result] = await pool.query(
+            'INSERT INTO goals (user_id, name, month, year, type) VALUES (?, ?, ?, ?, ?)',
+            [req.userId, name, parseInt(month), parseInt(year), type || 'yearly']
+        );
+
+        res.status(201).json({ id: result.insertId, message: 'Hedef eklendi' });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Hedef eklenemedi' });
+    }
+});
+
+// PATCH toggle goal done status
+app.patch('/api/goals/:id/toggle', authMiddleware, async (req, res) => {
+    try {
+        const goalId = req.params.id;
+        await pool.query(
+            'UPDATE goals SET done = IF(done = 1, 0, 1) WHERE id = ? AND user_id = ?',
+            [goalId, req.userId]
+        );
+        res.status(200).json({ message: 'Hedef durumu güncellendi' });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Hedef güncellenemedi' });
+    }
+});
+
+// PUT update goal name
+app.put('/api/goals/:id', authMiddleware, async (req, res) => {
+    try {
+        const goalId = req.params.id;
+        const { name } = req.body;
+        if (!name) return res.status(400).json({ message: 'name gereklidir' });
+
+        await pool.query(
+            'UPDATE goals SET name = ? WHERE id = ? AND user_id = ?',
+            [name, goalId, req.userId]
+        );
+        res.status(200).json({ message: 'Hedef güncellendi' });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Hedef güncellenemedi' });
+    }
+});
+
+// DELETE a goal
+app.delete('/api/goals/:id', authMiddleware, async (req, res) => {
+    try {
+        const goalId = req.params.id;
+        await pool.query(
+            'DELETE FROM goals WHERE id = ? AND user_id = ?',
+            [goalId, req.userId]
+        );
+        res.status(200).json({ message: 'Hedef silindi' });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Hedef silinemedi' });
     }
 });
 

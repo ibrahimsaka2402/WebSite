@@ -73,5 +73,18 @@ CREATE TABLE IF NOT EXISTS challenge_followers (
     UNIQUE KEY unique_follow (challenge_id, user_id)
 );
 
+-- Goals (Hedefler)
+CREATE TABLE IF NOT EXISTS goals (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    month TINYINT NOT NULL,        -- 0-11 (January=0)
+    year INT NOT NULL,
+    type VARCHAR(20) DEFAULT 'yearly',
+    done TINYINT DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
 -- Örnek veri girişi (Opsiyonel)
 -- INSERT INTO users (first_name, last_name, email, password, role) VALUES ('Admin', 'User', 'admin@domain.com', 'haslanmis_sifre', 'coach');

@@ -140,6 +140,32 @@ function setMonthGoals(mIdx,arr){
   localStorage.setItem('wa_goals_updated',Date.now().toString());
 }
 
+// ── Load goals from API into localStorage cache ──
+async function loadGoalsFromAPI(){
+  const token = getToken();
+  if(!token) return;
+  try {
+    const year = new Date().getFullYear();
+    const res = await fetch(API_BASE+'/goals/year?year='+year,{headers:{'Authorization':'Bearer '+token}});
+    if(!res.ok) return;
+    const data = await res.json();
+    // Clear existing month goal caches for this year
+    for(let i=0;i<12;i++) localStorage.setItem('wa_month_goals_'+i,'[]');
+    // Group goals by month and populate localStorage
+    if(data.goals && data.goals.length){
+      const byMonth = {};
+      data.goals.forEach(g=>{
+        if(!byMonth[g.month]) byMonth[g.month]=[];
+        byMonth[g.month].push({id:String(g.id),text:g.name,done:!!g.done});
+      });
+      Object.keys(byMonth).forEach(m=>{
+        localStorage.setItem('wa_month_goals_'+m,JSON.stringify(byMonth[m]));
+      });
+    }
+    renderMonths();
+  } catch(e){ console.warn('Could not load goals from API:',e); }
+}
+
 // ── Goal pct data (recomputed from localStorage) ──
 function computePctData(){
   return MONTH_NAMES.map((_,i)=>{
@@ -234,16 +260,16 @@ function getMonthEmoji(idx){
 // ── Goal CRUD ──
 function toggleMonthGoal(mIdx,id){
   const arr=getMonthGoals(mIdx);
-  const g=arr.find(x=>x.id===id);if(!g)return;
+  const g=arr.find(x=>String(x.id)===String(id));if(!g)return;
   g.done=!g.done;
   setMonthGoals(mIdx,arr);
-  fetch('http://localhost:5000/api/goals/'+id+'/toggle',{method:'PATCH',headers:{'Authorization':'Bearer '+getToken()}}).catch(()=>{});
+  fetch(API_BASE+'/goals/'+id+'/toggle',{method:'PATCH',headers:{'Authorization':'Bearer '+getToken()}}).catch(()=>{});
   renderMonths();
 }
 function deleteMonthGoal(mIdx,id){
-  const arr=getMonthGoals(mIdx).filter(x=>x.id!==id);
+  const arr=getMonthGoals(mIdx).filter(x=>String(x.id)!==String(id));
   setMonthGoals(mIdx,arr);
-  fetch('http://localhost:5000/api/goals/'+id,{method:'DELETE',headers:{'Authorization':'Bearer '+getToken()}}).catch(()=>{});
+  fetch(API_BASE+'/goals/'+id,{method:'DELETE',headers:{'Authorization':'Bearer '+getToken()}}).catch(()=>{});
   renderMonths();
 }
 
@@ -258,7 +284,7 @@ function openAddGoal(mIdx){
 }
 function openEditGoal(mIdx,id){
   editingGoalMonth=mIdx;editingGoalId=id;
-  const g=getMonthGoals(mIdx).find(x=>x.id===id);
+  const g=getMonthGoals(mIdx).find(x=>String(x.id)===String(id));
   document.getElementById('goalModalTitle').textContent='Edit Goal — '+MONTH_NAMES[mIdx];
   document.getElementById('goalInput').value=g?g.text:'';
   document.getElementById('goalModal').classList.add('open');
@@ -270,12 +296,14 @@ function submitGoal(){
   if(!val||editingGoalMonth===null)return;
   const arr=getMonthGoals(editingGoalMonth);
   if(editingGoalId){
-    const g=arr.find(x=>x.id===editingGoalId);
+    const g=arr.find(x=>String(x.id)===String(editingGoalId));
     if(g)g.text=val;
-    fetch('http://localhost:5000/api/goals/'+editingGoalId,{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+getToken()},body:JSON.stringify({name:val})}).catch(()=>{});
+    fetch(API_BASE+'/goals/'+editingGoalId,{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+getToken()},body:JSON.stringify({name:val})}).catch(()=>{});
   }else{
-    arr.push({id:'g_'+(goalIdCounter++),text:val,done:false});
-    fetch('http://localhost:5000/api/goals',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+getToken()},body:JSON.stringify({name:val,month:MONTH_NAMES[editingGoalMonth],type:'yearly'})}).catch(()=>{});
+    const newGoalTempId = 'g_'+(goalIdCounter++);
+    arr.push({id:newGoalTempId,text:val,done:false});
+    fetch(API_BASE+'/goals',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+getToken()},body:JSON.stringify({name:val,month:editingGoalMonth,year:new Date().getFullYear(),type:'yearly'})})
+    .then(r=>r.json()).then(d=>{ if(d.id){ const a=getMonthGoals(editingGoalMonth); const g=a.find(x=>x.id===newGoalTempId); if(g){g.id=String(d.id); setMonthGoals(editingGoalMonth,a);} } }).catch(()=>{});
   }
   setMonthGoals(editingGoalMonth,arr);
   renderMonths();closeGoalModal();
@@ -344,6 +372,8 @@ if(urlParams.get('viewOnly')==='1'){
 // ── Init ──
 renderHabitSelector();renderTracker();renderMonths();
 setTimeout(drawChart,100);
+// Load goals from API if logged in, then re-render
+loadGoalsFromAPI();
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape')closeGoalModal();
   if(e.key==='Enter'&&document.getElementById('goalModal').classList.contains('open'))submitGoal();

@@ -510,12 +510,10 @@ const API = 'http://localhost:5000/api';
 })();
 
 // ── State ──
-let habits=[
-  {id:1,name:'Drink water',target:8,current:3,unit:'glasses',done:false},
-  {id:2,name:'Read book',target:100,current:80,unit:'pages',done:false},
-];
-let weeklyGoals=[{id:1,name:'Finish Assignment 3',done:false}];
+let habits=[];
+let weeklyGoals=[];
 let monthlyGoals=[];
+let selectedGoalMonth = new Date().getMonth(); // track which month's goals we're viewing
 let nextId=20,modalType='',editingId=null,todayPts=0;
 let savedNote='"You don\'t have to be great to start, but you have to start to be great."';
 
@@ -539,12 +537,7 @@ function saveTodosForDay(){
 }
 
 // Default todos only for brand-new days with no data
-const DEFAULT_TODOS=[
-  {id:1,name:'Assignment 3 for Digital Design',time:'20:00',priority:'high',done:false},
-  {id:2,name:"Go for Dobby's daily walk",time:'08:00',priority:'medium',done:false},
-  {id:3,name:'Grocery',time:'11:00',priority:'high',done:false},
-  {id:4,name:'Meeting for HW4',time:'',priority:'low',done:false},
-];
+const DEFAULT_TODOS=[];
 let todos = loadTodosForDay(viewingDate) || JSON.parse(JSON.stringify(DEFAULT_TODOS));
 
 function changeDay(delta){
@@ -592,17 +585,47 @@ const myCoach={
 // ── FETCH: load data on open ──
 async function loadAll(){
   try{
-    const [tr,hr,gr]=await Promise.all([
+    const [tr,hr]=await Promise.all([
       fetch(API+'/todos',{headers:{'Authorization':'Bearer '+getToken()}}),
-      fetch(API+'/habits',{headers:{'Authorization':'Bearer '+getToken()}}),
-      fetch(API+'/goals',{headers:{'Authorization':'Bearer '+getToken()}})
+      fetch(API+'/habits',{headers:{'Authorization':'Bearer '+getToken()}})
     ]);
     if(tr.ok){const d=await tr.json();todos=d.todos||todos;}
     if(hr.ok){const d=await hr.json();habits=d.habits||habits;}
-    if(gr.ok){const d=await gr.json();weeklyGoals=d.weekly||weeklyGoals;monthlyGoals=d.monthly||monthlyGoals;}
+    // Load goals by year from API and populate localStorage
+    await loadGoalsFromAPIProfile();
   }catch(e){}
   loadMonthlyGoalsFromStorage(); // load this month's goals from shared storage
   renderTodos();renderHabits();renderGoals();
+}
+
+// Fetch all goals for the current year from the API and populate localStorage cache
+async function loadGoalsFromAPIProfile(){
+  const token = getToken();
+  if(!token) return;
+  try {
+    const year = new Date().getFullYear();
+    const res = await fetch(API+'/goals/year?year='+year,{headers:{'Authorization':'Bearer '+token}});
+    if(!res.ok) return;
+    const data = await res.json();
+    // Clear existing month goal caches
+    for(let i=0;i<12;i++) localStorage.setItem('wa_month_goals_'+i,'[]');
+    // Group goals by month and populate localStorage + weeklyGoals array
+    weeklyGoals = [];
+    if(data.goals && data.goals.length){
+      const byMonth = {};
+      data.goals.forEach(g=>{
+        if(g.type === 'weekly'){
+          weeklyGoals.push({id:g.id, name:g.name, done:!!g.done});
+        } else {
+          if(!byMonth[g.month]) byMonth[g.month]=[];
+          byMonth[g.month].push({id:g.id, text:g.name, done:!!g.done});
+        }
+      });
+      Object.keys(byMonth).forEach(m=>{
+        localStorage.setItem('wa_month_goals_'+m, JSON.stringify(byMonth[m]));
+      });
+    }
+  } catch(e){ console.warn('Could not load goals from API:', e); }
 }
 
 // ══════════════════════════════════════════
@@ -625,21 +648,29 @@ function setMonthGoalsSync(mIdx,arr){
   localStorage.setItem('wa_goals_updated',Date.now().toString());
 }
 
-// Load THIS MONTH's goals into the monthlyGoals array on page load
+// Load goals for the SELECTED MONTH into the monthlyGoals array on page load
 function loadMonthlyGoalsFromStorage(){
-  const mIdx=currentMonthIdx();
+  const mIdx=selectedGoalMonth;
   const stored=getMonthGoalsSync(mIdx);
   if(stored.length){
     // Map stored format {id,text,done} → profile format {id,name,done}
     monthlyGoals=stored.map(g=>({id:g.id,name:g.text,done:g.done}));
+  } else {
+    monthlyGoals=[];
   }
 }
 
 // Save monthlyGoals back to shared storage whenever they change
 function saveMonthlyGoalsToStorage(){
-  const mIdx=currentMonthIdx();
+  const mIdx=selectedGoalMonth;
   const mapped=monthlyGoals.map(g=>({id:g.id,text:g.name,done:g.done}));
   setMonthGoalsSync(mIdx,mapped);
+}
+
+function changeProfileGoalMonth(mIdx){
+  selectedGoalMonth = parseInt(mIdx);
+  loadMonthlyGoalsFromStorage();
+  renderGoals();
 }
 
 // ── 🎉 Celebration pop ──
@@ -766,7 +797,7 @@ function removeItem(type,id){
     fetch(API+'/habits/'+id,{method:'DELETE',headers:{'Authorization':'Bearer '+getToken()}}).catch(()=>{});
     renderHabits();
   }else if(type==='goal_weekly'||type==='goal_monthly'){
-    const g=(type==='goal_weekly'?weeklyGoals:monthlyGoals).find(x=>x.id===id);
+    const g=(type==='goal_weekly'?weeklyGoals:monthlyGoals).find(x=>String(x.id)===String(id));
     if(g&&g.done)addPoints(-13);
     if(type==='goal_weekly')weeklyGoals=weeklyGoals.filter(x=>x.id!==id);
     else monthlyGoals=monthlyGoals.filter(x=>x.id!==id);
@@ -838,7 +869,12 @@ function renderGoals(){
     </div>`;
   el.innerHTML=`<div class="goal-section-lbl">Weekly</div>
     ${weeklyGoals.map(g=>mkGoal(g,'weekly')).join('')}${coachWeekly.map(g=>mkCoachGoal(g,'weekly')).join('')||(!weeklyGoals.length?'<div class="empty-state">No weekly goals</div>':'')}
-    <div class="goal-section-lbl">Monthly</div>
+    <div class="goal-section-lbl" style="display:flex; justify-content:space-between; align-items:center; margin-top: 1rem;">
+      <span>Monthly</span>
+      <select id="profileGoalMonthSelector" onchange="changeProfileGoalMonth(this.value)" style="font-size: .75rem; font-family: var(--font); border: 1px solid var(--border); border-radius: 4px; padding: 2px 4px; background: white; cursor: pointer;">
+        ${MONTH_NAMES_SYNC.map((m,i)=>'<option value="'+i+'"'+(i===selectedGoalMonth?' selected':'')+'>'+m+'</option>').join('')}
+      </select>
+    </div>
     ${monthlyGoals.map(g=>mkGoal(g,'monthly')).join('')}${coachMonthly.map(g=>mkCoachGoal(g,'monthly')).join('')||(!monthlyGoals.length?'<div class="empty-state">No monthly goals</div>':'')}`;
 }
 
@@ -856,7 +892,7 @@ function toggleCoachGoal(type,id){
 }
 function toggleGoal(type,id){
   const arr=type==='weekly'?weeklyGoals:monthlyGoals;
-  const g=arr.find(x=>x.id===id);if(!g)return;
+  const g=arr.find(x=>String(x.id)===String(id));if(!g)return;
   g.done=!g.done;
   if(g.done){addPoints(13);todayPts+=13;celebrate();}
   else{addPoints(-13);todayPts=Math.max(0,todayPts-13);}
@@ -875,7 +911,7 @@ function toggleGoal(type,id){
 // ── Move goal → daily to-do list ──
 function moveGoalToTodo(type,id){
   const arr=type==='weekly'?weeklyGoals:monthlyGoals;
-  const g=arr.find(x=>x.id===id);if(!g)return;
+  const g=arr.find(x=>String(x.id)===String(id));if(!g)return;
   // Don't duplicate
   if(todos.find(t=>t.fromGoal===id)){showToast('Already in today\'s To-Do list!','error');return;}
   const newTodo={id:nextId++,name:g.name,time:'',priority:'medium',done:g.done,fromGoal:id,fromGoalType:type};
@@ -907,8 +943,8 @@ function editItem(type,id){
   let item;
   if(type==='todo')item=todos.find(x=>x.id===id);
   else if(type==='habit')item=habits.find(x=>x.id===id);
-  else if(type==='goal_weekly')item=weeklyGoals.find(x=>x.id===id);
-  else if(type==='goal_monthly')item=monthlyGoals.find(x=>x.id===id);
+  else if(type==='goal_weekly')item=weeklyGoals.find(x=>String(x.id)===String(id));
+  else if(type==='goal_monthly')item=monthlyGoals.find(x=>String(x.id)===String(id));
   if(!item)return;
   openModal(type.startsWith('goal')?'goal':type,item);
 }
@@ -954,11 +990,18 @@ function openModal(type,existing=null){
         <input type="number" id="modalCurrent" min="0" value="${existing?.current||0}">
       </div>`;
   } else {
+    const curMonth = existing ? (existing._month !== undefined ? existing._month : currentMonthIdx()) : currentMonthIdx();
     extras=`
       <div class="form-group"><label>Type</label>
-        <select id="modalGoalType">
+        <select id="modalGoalType" onchange="document.getElementById('goalMonthRow').style.display=this.value==='monthly'?'block':'none'">
           <option value="weekly">Weekly</option>
           <option value="monthly">Monthly</option>
+        </select>
+      </div>
+      <div class="form-group" id="goalMonthRow" style="display:none;">
+        <label>Month</label>
+        <select id="modalGoalMonth">
+          ${MONTH_NAMES_SYNC.map((m,i)=>'<option value="'+i+'"'+(i===curMonth?' selected':'')+'>'+m+'</option>').join('')}
         </select>
       </div>`;
   }
@@ -1014,16 +1057,47 @@ function submitModal(){
   }else{
     const gtypeEl=document.getElementById('modalGoalType');
     const gtype=gtypeEl?gtypeEl.value:'weekly';
+    const goalMonthEl=document.getElementById('modalGoalMonth');
+    const goalMonth = (gtype==='monthly' && goalMonthEl) ? parseInt(goalMonthEl.value) : currentMonthIdx();
+    const goalYear = new Date().getFullYear();
     if(editingId){
-      const g=weeklyGoals.find(x=>x.id===editingId)||(monthlyGoals.find(x=>x.id===editingId));
+      const g=weeklyGoals.find(x=>String(x.id)===String(editingId))||(monthlyGoals.find(x=>String(x.id)===String(editingId)));
       if(g)g.name=name;
       fetch(API+'/goals/'+editingId,{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+getToken()},body:JSON.stringify({name})}).catch(()=>{});
     }else{
-      const newG={id:nextId++,name,done:false};
-      if(gtype==='weekly')weeklyGoals.push(newG);else monthlyGoals.push(newG);
-      fetch(API+'/goals',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+getToken()},body:JSON.stringify({name,type:gtype})}).catch(()=>{});
+      const tempId = nextId++;
+      const newG={id:tempId,name,done:false};
+      if(gtype==='weekly'){
+        weeklyGoals.push(newG);
+      } else {
+        // If the selected month is the currently viewed month, add to monthlyGoals array
+        if(goalMonth === selectedGoalMonth) monthlyGoals.push(newG);
+        // Always save to the correct month's localStorage slot
+        const stored = getMonthGoalsSync(goalMonth);
+        stored.push({id:tempId, text:name, done:false});
+        setMonthGoalsSync(goalMonth, stored);
+      }
+      // POST to API with month and year
+      fetch(API+'/goals',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+getToken()},body:JSON.stringify({name, month:goalMonth, year:goalYear, type:gtype})})
+      .then(r=>r.json()).then(d=>{
+        if(d.id){
+          // Update the temp ID with real DB ID in weeklyGoals
+          if(gtype==='weekly'){
+            const wg=weeklyGoals.find(x=>x.id===tempId); if(wg) wg.id=d.id;
+          } else {
+            // Update in monthlyGoals if selected month
+            if(goalMonth===selectedGoalMonth){
+              const mg=monthlyGoals.find(x=>x.id===tempId); if(mg) mg.id=d.id;
+            }
+            // Update in localStorage
+            const st=getMonthGoalsSync(goalMonth);
+            const sg=st.find(x=>x.id===tempId);
+            if(sg){sg.id=d.id; setMonthGoalsSync(goalMonth,st);}
+          }
+          renderGoals();
+        }
+      }).catch(()=>{});
     }
-    if(modalType==='goal')saveMonthlyGoalsToStorage();
     renderGoals();
   }
   closeModal();
