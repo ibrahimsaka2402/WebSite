@@ -1246,33 +1246,46 @@ server.listen(PORT, () => {
     console.log(`MySQL veritabanına bağlanılmaya çalışılıyor... Lütfen veritabanınızın açık olduğundan emin olun.`);
 });
 // routes/ai.js
-let client;
+let ai;
 try {
-    const Anthropic = require('@anthropic-ai/sdk');
-    if (process.env.ANTHROPIC_API_KEY) {
-        client = new Anthropic();
+    const { GoogleGenAI } = require('@google/genai');
+    if (process.env.GEMINI_API_KEY) {
+        ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     } else {
-        console.warn("DİKKAT: ANTHROPIC_API_KEY ortam değişkeni eksik. AI sohbet robotu çalışmayabilir.");
+        console.warn("DİKKAT: GEMINI_API_KEY ortam değişkeni eksik. AI sohbet robotu çalışmayabilir.");
     }
 } catch (e) {
-    console.warn("Anthropic SDK yüklenirken hata:", e.message);
+    console.warn("Gemini SDK yüklenirken hata:", e.message);
 }
 
 app.post('/chat', authMiddleware, async (req, res) => {
     try {
-        if (!client) {
+        if (!ai) {
             return res.json({ content: [{ text: "Üzgünüm, AI asistanı şu anda aktif değil (API anahtarı eksik)." }] });
         }
         const { messages, system } = req.body;
-        const response = await client.messages.create({
-            model: 'claude-3-5-sonnet-20240620',
-            max_tokens: 1000,
-            system,
-            messages
+        
+        const contents = messages.map(msg => ({
+            role: msg.role === 'assistant' ? 'model' : 'user',
+            parts: [{ text: msg.content }]
+        }));
+
+        const response = await ai.models.generateContent({
+            model: "gemini-2.5-flash",
+            contents: contents,
+            config: {
+                systemInstruction: system
+            }
         });
-        res.json({ content: response.content });
+
+        const replyText = response.text;
+        
+        res.json({ content: [{ text: replyText }] });
     } catch (err) {
-        console.error(err);
-        res.status(500).json({ message: 'Hata' });
+        console.error("Gemini Chat Hatası:", err);
+        if (err.status === 429 || err.status === 503 || (err.message && err.message.includes('quota'))) {
+            return res.status(429).json({ message: 'Google API kota sınırına ulaşıldı. Lütfen 1 dakika sonra tekrar deneyin.' });
+        }
+        res.status(500).json({ message: 'AI asistanı şu an meşgul, lütfen tekrar deneyin.' });
     }
 });
