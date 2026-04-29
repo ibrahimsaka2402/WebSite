@@ -1,5 +1,7 @@
+require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
+const nodemailer = require('nodemailer');
 const mysql = require('mysql2/promise');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
@@ -34,6 +36,48 @@ const pool = mysql.createPool({
     connectionLimit: 10,
     queueLimit: 0
 });
+
+// Veritabanı Şeması Güncelleme (Streak Sütunları)
+(async () => {
+    try {
+        // streak sütunu kontrolü
+        try {
+            await pool.query('SELECT streak FROM users LIMIT 1');
+        } catch (err) {
+            await pool.query('ALTER TABLE users ADD COLUMN streak INT DEFAULT 0');
+            console.log("Streak sütunu eklendi.");
+        }
+
+        // last_streak_date sütunu kontrolü
+        try {
+            await pool.query('SELECT last_streak_date FROM users LIMIT 1');
+        } catch (err) {
+            await pool.query('ALTER TABLE users ADD COLUMN last_streak_date DATE NULL');
+            console.log("last_streak_date sütunu eklendi.");
+        }
+
+        // contact_messages tablosu kontrolü
+        try {
+            await pool.query('SELECT 1 FROM contact_messages LIMIT 1');
+        } catch (err) {
+            await pool.query(`
+                CREATE TABLE IF NOT EXISTS contact_messages (
+                    id INT AUTO_INCREMENT PRIMARY KEY,
+                    first_name VARCHAR(50) NOT NULL,
+                    last_name VARCHAR(50) NOT NULL,
+                    email VARCHAR(100) NOT NULL,
+                    phone VARCHAR(20),
+                    subject VARCHAR(50) NOT NULL,
+                    message TEXT NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            `);
+            console.log("contact_messages tablosu oluşturuldu.");
+        }
+    } catch (err) {
+        console.error("Veritabanı şema güncelleme hatası:", err);
+    }
+})();
 
 // Şifre sıfırlama kodlarını hafızada tutmak için (Test amaçlı yapıdır, gerçekte Redis vb. kullanılır)
 const resetCodes = {};
@@ -153,7 +197,7 @@ app.post('/api/auth/login', async (req, res) => {
             name: `${userRecord.first_name} ${userRecord.last_name}`,
             points: userRecord.points || 0,
             badges: [], // Gelecekte eklenebilir
-            streak: 0
+            streak: userRecord.streak || 0
         };
 
         const token = jwt.sign({ id: user.id }, JWT_SECRET, { expiresIn: '7d' });
@@ -221,7 +265,7 @@ app.post('/api/auth/google', async (req, res) => {
             name: `${userRecord.first_name} ${userRecord.last_name}`,
             points: userRecord.points || 0,
             badges: [], 
-            streak: 0
+            streak: userRecord.streak || 0
         };
 
         const token = jwt.sign({ id: user.id }, JWT_SECRET, { expiresIn: '7d' });
@@ -303,6 +347,64 @@ app.post('/api/auth/reset-password', async (req, res) => {
 });
 
 // ==========================================
+// CONTACT US
+// ==========================================
+app.post('/api/contact', async (req, res) => {
+    try {
+        const { firstName, lastName, email, phone, subject, message } = req.body;
+
+        if (!firstName || !lastName || !email || !subject || !message) {
+            return res.status(400).json({ message: 'Lütfen zorunlu alanları doldurun' });
+        }
+
+        await pool.query(
+            'INSERT INTO contact_messages (first_name, last_name, email, phone, subject, message) VALUES (?, ?, ?, ?, ?, ?)',
+            [firstName, lastName, email, phone || null, subject, message]
+        );
+
+        // Nodemailer ile e-posta gönderimi
+        const transporter = nodemailer.createTransport({
+            service: 'gmail',
+            auth: {
+                user: process.env.EMAIL_USER,
+                pass: process.env.EMAIL_PASS
+            }
+        });
+
+        const mailOptions = {
+            from: `"${firstName} ${lastName}" <${process.env.EMAIL_USER}>`,
+            to: process.env.EMAIL_TO,
+            replyTo: email,
+            subject: `Yeni İletişim Formu Mesajı: ${subject}`,
+            text: `
+Yeni bir destek talebi/mesaj aldınız.
+
+Ad Soyad: ${firstName} ${lastName}
+E-posta: ${email}
+Telefon: ${phone || 'Belirtilmedi'}
+Konu: ${subject}
+
+Mesaj:
+${message}
+            `
+        };
+
+        transporter.sendMail(mailOptions, (error, info) => {
+            if (error) {
+                console.error('E-posta gönderme hatası:', error);
+            } else {
+                console.log('E-posta başarıyla gönderildi: ' + info.response);
+            }
+        });
+
+        res.status(200).json({ message: 'Mesajınız başarıyla iletildi' });
+    } catch (err) {
+        console.error("Contact Us Hatası:", err);
+        res.status(500).json({ message: 'Mesaj iletilemedi' });
+    }
+});
+
+// ==========================================
 // 6. USERS (Community)
 // ==========================================
 app.get('/api/users', authMiddleware, async (req, res) => {
@@ -323,6 +425,29 @@ app.get('/api/users', authMiddleware, async (req, res) => {
         res.status(200).json({ users: mapped });
     } catch (err) {
         res.status(500).json({ message: 'Hata' });
+    }
+});
+
+// GET Global Ranks
+app.get('/api/ranks', authMiddleware, async (req, res) => {
+    try {
+        const [users] = await pool.query(`
+            SELECT id, first_name, last_name, role, points 
+            FROM users 
+            ORDER BY points DESC
+        `);
+
+        const mapped = users.map(u => ({
+            id: u.id,
+            name: u.id === req.userId ? `${u.first_name} ${u.last_name} (You)` : `${u.first_name} ${u.last_name}`,
+            avatar: u.id === req.userId ? '🔥' : (u.role === 'coach' ? '👨‍🏫' : '👩'),
+            pts: u.points || 0,
+            online: !!activeSockets[u.id]
+        }));
+        res.status(200).json({ ranks: mapped });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Sıralama alınamadı' });
     }
 });
 
@@ -544,6 +669,140 @@ app.post('/api/challenges/:id/follow', authMiddleware, async (req, res) => {
 });
 
 // ==========================================
+// POINTS & USER PROFILE
+// ==========================================
+
+// GET current user info
+app.get('/api/users/me', authMiddleware, async (req, res) => {
+    try {
+        const [users] = await pool.query('SELECT id, first_name, last_name, email, role, points, streak, last_streak_date FROM users WHERE id = ?', [req.userId]);
+        if (users.length === 0) return res.status(404).json({ message: 'Kullanıcı bulunamadı' });
+        const u = users[0];
+        res.status(200).json({
+            id: u.id,
+            firstName: u.first_name,
+            lastName: u.last_name,
+            email: u.email,
+            role: u.role,
+            points: u.points || 0,
+            streak: u.streak || 0,
+            lastStreakDate: u.last_streak_date,
+            name: u.first_name + ' ' + u.last_name
+        });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Hata' });
+    }
+});
+
+// PATCH increment/update user streak
+app.patch('/api/users/streak', authMiddleware, async (req, res) => {
+    try {
+        const [users] = await pool.query('SELECT id, streak, last_streak_date FROM users WHERE id = ?', [req.userId]);
+        if (users.length === 0) return res.status(404).json({ message: 'Kullanıcı bulunamadı' });
+
+        const u = users[0];
+        const currentStreak = u.streak || 0;
+        const lastStreakDate = u.last_streak_date;
+
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        const todayStr = `${y}-${m}-${d}`;
+        
+        let newStreak = 1;
+
+        if (lastStreakDate) {
+            let lastDateStr;
+            if (lastStreakDate instanceof Date) {
+                const ly = lastStreakDate.getFullYear();
+                const lm = String(lastStreakDate.getMonth() + 1).padStart(2, '0');
+                const ld = String(lastStreakDate.getDate()).padStart(2, '0');
+                lastDateStr = `${ly}-${lm}-${ld}`;
+            } else {
+                lastDateStr = lastStreakDate;
+            }
+
+            const lastDate = new Date(lastDateStr);
+            const todayDate = new Date(todayStr);
+            
+            const diffTime = todayDate - lastDate;
+            const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+
+            if (diffDays === 0) {
+                newStreak = currentStreak;
+            } else if (diffDays === 1) {
+                newStreak = currentStreak + 1;
+            } else {
+                newStreak = 1;
+            }
+        }
+
+        // Update database
+        await pool.query('UPDATE users SET streak = ?, last_streak_date = ? WHERE id = ?', [newStreak, todayStr, req.userId]);
+
+        res.status(200).json({ message: 'Streak güncellendi', streak: newStreak });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Streak güncellenemedi' });
+    }
+});
+
+// PATCH update user points (delta-based)
+app.patch('/api/users/points', authMiddleware, async (req, res) => {
+    try {
+        const { delta } = req.body;
+        if (delta === undefined || typeof delta !== 'number') return res.status(400).json({ message: 'delta parametresi gereklidir (number)' });
+
+        await pool.query('UPDATE users SET points = GREATEST(0, points + ?) WHERE id = ?', [delta, req.userId]);
+        const [userRows] = await pool.query('SELECT points FROM users WHERE id = ?', [req.userId]);
+        const newPoints = userRows[0]?.points || 0;
+
+        res.status(200).json({ message: 'Puanlar güncellendi', points: newPoints });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Puan güncellenemedi' });
+    }
+});
+
+// GET global rankings (Leaderboard)
+app.get('/api/ranks', authMiddleware, async (req, res) => {
+    try {
+        const [users] = await pool.query('SELECT id, first_name, last_name, points, streak FROM users ORDER BY points DESC');
+        const ranks = users.map((u, index) => ({
+            id: u.id,
+            name: `${u.first_name} ${u.last_name}`,
+            pts: u.points || 0,
+            streak: u.streak || 0,
+            rank: index + 1
+        }));
+        res.status(200).json({ ranks });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Sıralama alınamadı' });
+    }
+});
+
+// GET all users (Community)
+app.get('/api/users', authMiddleware, async (req, res) => {
+    try {
+        const [users] = await pool.query('SELECT id, first_name, last_name, email, points, streak FROM users');
+        const formatted = users.map(u => ({
+            id: u.id,
+            name: `${u.first_name} ${u.last_name}`,
+            email: u.email,
+            pts: u.points || 0,
+            streak: u.streak || 0
+        }));
+        res.status(200).json({ users: formatted });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Kullanıcılar alınamadı' });
+    }
+});
+
+// ==========================================
 // 10. GOALS (Hedefler)
 // ==========================================
 
@@ -718,19 +977,86 @@ app.post('/api/todos', authMiddleware, async (req, res) => {
 // DELETE Todo
 app.delete('/api/todos/:id', authMiddleware, async (req, res) => {
     try {
+        const [todoRows] = await pool.query('SELECT id, priority, done FROM todos WHERE id = ? AND user_id = ?', [req.params.id, req.userId]);
+        if (todoRows.length > 0) {
+            const todo = todoRows[0];
+            if (todo.done) {
+                const pointsMap = { high: 10, medium: 7, low: 4 };
+                const pts = pointsMap[todo.priority] || 4;
+                await pool.query('UPDATE users SET points = GREATEST(0, points + ?) WHERE id = ?', [-pts, req.userId]);
+            }
+        }
         await pool.query('DELETE FROM todos WHERE id = ? AND user_id = ?', [req.params.id, req.userId]);
-        res.status(200).json({ message: 'Silindi' });
+        
+        // Get updated points
+        const [userRows] = await pool.query('SELECT points FROM users WHERE id = ?', [req.userId]);
+        const newPoints = userRows[0]?.points || 0;
+
+        res.status(200).json({ message: 'Silindi', points: newPoints });
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: 'Hata' });
     }
 });
 
-// PATCH Toggle Todo Done
+// PUT Update Todo
+app.put('/api/todos/:id', authMiddleware, async (req, res) => {
+    try {
+        const { name, time, priority } = req.body;
+        if (!name) return res.status(400).json({ message: 'Ad zorunludur' });
+
+        const [todoRows] = await pool.query('SELECT id, priority, done FROM todos WHERE id = ? AND user_id = ?', [req.params.id, req.userId]);
+        if (todoRows.length === 0) return res.status(404).json({ message: 'Todo bulunamadı' });
+
+        const todo = todoRows[0];
+        const oldPriority = todo.priority || 'medium';
+        const newPriority = priority || 'medium';
+
+        // Update todo
+        await pool.query('UPDATE todos SET name = ?, time = ?, priority = ? WHERE id = ? AND user_id = ?', 
+            [name, time || null, newPriority, req.params.id, req.userId]);
+
+        // Adjust points if done and priority changed
+        if (todo.done && oldPriority !== newPriority) {
+            const pointsMap = { high: 10, medium: 7, low: 4 };
+            const oldPts = pointsMap[oldPriority] || 4;
+            const newPts = pointsMap[newPriority] || 4;
+            const delta = newPts - oldPts;
+
+            await pool.query('UPDATE users SET points = GREATEST(0, points + ?) WHERE id = ?', [delta, req.userId]);
+        }
+
+        // Get updated points
+        const [userRows] = await pool.query('SELECT points FROM users WHERE id = ?', [req.userId]);
+        const newPoints = userRows[0]?.points || 0;
+
+        res.status(200).json({ message: 'Güncellendi', points: newPoints });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Hata' });
+    }
+});
 app.patch('/api/todos/:id/toggle', authMiddleware, async (req, res) => {
     try {
-        await pool.query('UPDATE todos SET done = IF(done = 1, 0, 1) WHERE id = ? AND user_id = ?', [req.params.id, req.userId]);
-        res.status(200).json({ message: 'Durum güncellendi' });
+        // Get the todo to check its priority and current done status
+        const [todoRows] = await pool.query('SELECT id, priority, done FROM todos WHERE id = ? AND user_id = ?', [req.params.id, req.userId]);
+        if (todoRows.length === 0) return res.status(404).json({ message: 'Todo bulunamadı' });
+
+        const todo = todoRows[0];
+        const newDone = todo.done ? 0 : 1;
+        const pointsMap = { high: 10, medium: 7, low: 4 };
+        const pts = pointsMap[todo.priority] || 4;
+        const delta = newDone === 1 ? pts : -pts;
+
+        // Update todo status
+        await pool.query('UPDATE todos SET done = ? WHERE id = ? AND user_id = ?', [newDone, req.params.id, req.userId]);
+        // Update user points
+        await pool.query('UPDATE users SET points = GREATEST(0, points + ?) WHERE id = ?', [delta, req.userId]);
+        // Get updated points
+        const [userRows] = await pool.query('SELECT points FROM users WHERE id = ?', [req.userId]);
+        const newPoints = userRows[0]?.points || 0;
+
+        res.status(200).json({ message: 'Durum güncellendi', points: newPoints, delta });
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: 'Hata' });
@@ -920,16 +1246,33 @@ server.listen(PORT, () => {
     console.log(`MySQL veritabanına bağlanılmaya çalışılıyor... Lütfen veritabanınızın açık olduğundan emin olun.`);
 });
 // routes/ai.js
-const Anthropic = require('@anthropic-ai/sdk');
-const client = new Anthropic(); // uses ANTHROPIC_API_KEY env variable
+let client;
+try {
+    const Anthropic = require('@anthropic-ai/sdk');
+    if (process.env.ANTHROPIC_API_KEY) {
+        client = new Anthropic();
+    } else {
+        console.warn("DİKKAT: ANTHROPIC_API_KEY ortam değişkeni eksik. AI sohbet robotu çalışmayabilir.");
+    }
+} catch (e) {
+    console.warn("Anthropic SDK yüklenirken hata:", e.message);
+}
 
 app.post('/chat', authMiddleware, async (req, res) => {
-    const { messages, system } = req.body;
-    const response = await client.messages.create({
-        model: 'claude-sonnet-4-20250514',
-        max_tokens: 1000,
-        system,
-        messages
-    });
-    res.json({ content: response.content });
+    try {
+        if (!client) {
+            return res.json({ content: [{ text: "Üzgünüm, AI asistanı şu anda aktif değil (API anahtarı eksik)." }] });
+        }
+        const { messages, system } = req.body;
+        const response = await client.messages.create({
+            model: 'claude-3-5-sonnet-20240620',
+            max_tokens: 1000,
+            system,
+            messages
+        });
+        res.json({ content: response.content });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Hata' });
+    }
 });
