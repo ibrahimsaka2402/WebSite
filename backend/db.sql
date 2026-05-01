@@ -139,3 +139,53 @@ CREATE TABLE IF NOT EXISTS contact_messages (
 -- Örnek veri girişi (Opsiyonel)
 -- INSERT INTO users (first_name, last_name, email, password, role) VALUES ('Admin', 'User', 'admin@domain.com', 'haslanmis_sifre', 'coach');
 
+-- =========================
+-- SAMPLE DATA (OPTIONAL)
+-- =========================
+
+INSERT INTO badges (name, icon, description, points_required)
+VALUES
+('Beginner', '🌱', 'First step completed', 0),
+('7-Day Streak', '🔥', 'Maintained a 7-day streak', 50),
+('Achiever', '🏆', 'Completed multiple goals', 100),
+('Legend', '👑', 'Top performer', 500);
+
+-- =========================
+-- EXAMPLE USAGE
+-- =========================
+
+-- Assign badge to user
+-- INSERT INTO user_badges (user_id, badge_id) VALUES (1, 2);
+
+-- Get user badges
+-- SELECT b.name, b.icon, ub.earned_at
+-- FROM user_badges ub
+-- JOIN badges b ON ub.badge_id = b.id
+-- WHERE ub.user_id = 1;
+-- =========================
+-- POINTS ACTIVITY LOG
+-- Kullanıcının puan geçmişini saklar
+-- =========================
+
+CREATE TABLE IF NOT EXISTS points_activity_log (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    points INT NOT NULL,
+    reason VARCHAR(255) NOT NULL,
+    source_type VARCHAR(50), -- habit, todo, goal, challenge, badge
+    source_id INT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS daily_rewards (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    reward_type VARCHAR(50), -- xp, badge, theme, avatar_item
+    reward_value VARCHAR(100),
+    claimed_date DATE NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    UNIQUE KEY unique_daily_reward (user_id, claimed_date)
+);
