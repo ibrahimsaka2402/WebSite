@@ -306,10 +306,9 @@ body{background:var(--surface);}
   </div>
 </div>
 
+<script src="http://localhost:5000/socket.io/socket.io.js"></script>
 <script src="app.js"></script>
 <script>
-const API_BASE='http://localhost:5000/api';
-
 // ── Init ──
 function initSettings(){
   const u=getUser();
@@ -381,20 +380,25 @@ function saveAvatar(){
   const u=getUser();
   if(!u){showToast('Please log in first','error');return;}
   try{
-    u.avatar=newAvatarData;
-    setUser(u);
-    localStorage.setItem('wa_profile_updated',Date.now()+'');
-    document.getElementById('saveAvatarBtn').textContent='✅ Saved!';
-    setTimeout(()=>{
-      if(document.getElementById('saveAvatarBtn'))
-        document.getElementById('saveAvatarBtn').textContent='Save Photo';
-    },2000);
-    document.getElementById('avatarActions').style.display='flex';
-    showToast('Profile photo saved ✅');
-    // TODO: POST /api/users/avatar (multipart form-data)
-    // const formData=new FormData();
-    // formData.append('avatar',document.getElementById('avatarInput').files[0]);
-    // fetch(API_BASE+'/users/avatar',{method:'POST',headers:{Authorization:'Bearer '+getToken()},body:formData}).catch(()=>{});
+    fetch(API_BASE+'/users/avatar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + getToken() },
+      body: JSON.stringify({ avatar: newAvatarData })
+    }).then(async res => {
+      if(!res.ok) throw new Error('Failed to save avatar to server');
+      u.avatar=newAvatarData;
+      setUser(u);
+      localStorage.setItem('wa_profile_updated',Date.now()+'');
+      document.getElementById('saveAvatarBtn').textContent='✅ Saved!';
+      setTimeout(()=>{
+        if(document.getElementById('saveAvatarBtn'))
+          document.getElementById('saveAvatarBtn').textContent='Save Photo';
+      },2000);
+      document.getElementById('avatarActions').style.display='flex';
+      showToast('Profile photo saved ✅');
+    }).catch(err => {
+      showToast('Error saving photo: '+err.message,'error');
+    });
   }catch(err){
     if(err.name==='QuotaExceededError'){
       showToast('Image too large for storage. Use a smaller photo.','error');
@@ -420,23 +424,22 @@ async function saveProfile(){
   const ln=document.getElementById('s-lname').value.trim();
   const em=document.getElementById('s-email').value.trim();
   if(!fn||!ln||!em){showToast('Please fill all fields','error');return;}
-  const u=getUser();
-  if(u){
-    u.firstName=fn; u.lastName=ln; u.name=fn+' '+ln; u.email=em;
-    setUser(u);
-    // Broadcast change — profile page will re-render name on next load OR if listening
-    localStorage.setItem('wa_profile_updated', Date.now()+'');
-  }
   try {
-    // TODO: PATCH /api/users/profile
-    // const res = await fetch(`${API_BASE}/users/profile`, {
-    //   method: 'PATCH', headers: authHeaders(),
-    //   body: JSON.stringify({ firstName: fn, lastName: ln, email: em })
-    // });
-    // const data = await res.json();
-    // setUser(data.user); localStorage.setItem('wa_profile_updated', Date.now()+'');
+    const res = await fetch(`${API_BASE}/users/profile`, {
+      method: 'PATCH', headers: authHeaders(),
+      body: JSON.stringify({ firstName: fn, lastName: ln, email: em })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Error updating profile');
+    
+    const u=getUser();
+    if(u){
+      u.firstName=fn; u.lastName=ln; u.name=fn+' '+ln; u.email=em;
+      setUser(u);
+      localStorage.setItem('wa_profile_updated', Date.now()+'');
+    }
     showToast('Profile updated ✅ — name updated on your profile page');
-  } catch(err){ showToast('Error saving profile','error'); }
+  } catch(err){ showToast(err.message || 'Error saving profile','error'); }
 }
 
 // ── Password helpers ──
@@ -467,12 +470,13 @@ async function doChangePassword(){
   if(!pwOk(nw)){showToast('New password does not meet requirements','error');return;}
   if(nw!==conf){document.getElementById('err-pw-match').classList.add('show');return;}
   try {
-    // TODO: POST /api/auth/change-password
-    // const res = await fetch(`${API_BASE}/auth/change-password`, {
-    //   method: 'POST', headers: authHeaders(),
-    //   body: JSON.stringify({ currentPassword: cur, newPassword: nw })
-    // });
-    // if (!res.ok) { const d = await res.json(); throw new Error(d.message); }
+    const res = await fetch(`${API_BASE}/auth/change-password`, {
+      method: 'POST', headers: authHeaders(),
+      body: JSON.stringify({ currentPassword: cur, newPassword: nw })
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.message);
+    
     ['s-cur-pw','s-new-pw','s-conf-pw'].forEach(id=>document.getElementById(id).value='');
     showToast('Password updated successfully ✅');
   } catch(err){ showToast(err.message||'Error updating password','error'); }

@@ -469,7 +469,6 @@
   <script src="app.js"></script>
   <script>
     const API = 'http://localhost:5000/api';
-    const socket = io('http://localhost:5000');
 
     // ── Challenge data ──
     let allChallenges = [];
@@ -731,8 +730,6 @@
         }
       } catch (e) { }
     }
-
-    socket.on('challenges_updated', () => loadChallenges());
 
     loadCommunity();
     loadRanks();

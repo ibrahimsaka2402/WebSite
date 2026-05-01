@@ -28,9 +28,9 @@ const JWT_SECRET = 'super_secret_weachieve_key_123'; // Gerçek projelerde ortam
 // MySQL Bağlantı Havuzu (Connection Pool)
 // NOT: Kendi MySQL yapılandırmanıza göre aşağıdaki bilgileri güncelleyiniz. (ör. XAMPP kullanıyorsanız user: 'root', password: '' genelde varsayılandır)
 const pool = mysql.createPool({
-    host: '127.0.0.1',
+    host: 'localhost',
     user: 'root',
-    password: '1234',
+    password: 'Oyea2004!',
     database: 'weachieve_db',
     waitForConnections: true,
     connectionLimit: 10,
@@ -77,6 +77,30 @@ const pool = mysql.createPool({
     } catch (err) {
         console.error("Veritabanı şema güncelleme hatası:", err);
     }
+    // Alışkanlıklar tablosu ve eksik sütunların kontrolü
+    try {
+        await pool.query(`
+            CREATE TABLE IF NOT EXISTS habits (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                user_id INT,
+                name VARCHAR(255),
+                target INT DEFAULT 0,
+                current INT DEFAULT 0,
+                unit VARCHAR(50),
+                cycle_hours INT DEFAULT 0,
+                done TINYINT(1) DEFAULT 0,
+                notified TINYINT(1) DEFAULT 0,
+                last_completed_at TIMESTAMP NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        `);
+        // Mevcut tabloya eksik sütunları ekle (zaten varsa hata yutulur)
+        try { await pool.query('ALTER TABLE habits ADD COLUMN cycle_hours INT DEFAULT 0'); } catch (e) { }
+        try { await pool.query('ALTER TABLE habits ADD COLUMN done TINYINT(1) DEFAULT 0'); } catch (e) { }
+        try { await pool.query('ALTER TABLE habits ADD COLUMN target INT DEFAULT 0'); } catch (e) { }
+        try { await pool.query('ALTER TABLE habits ADD COLUMN current INT DEFAULT 0'); } catch (e) { }
+        try { await pool.query('ALTER TABLE habits ADD COLUMN unit VARCHAR(50)'); } catch (e) { }
+    } catch (e) { console.error('Habits tablo hatası:', e); }
 })();
 
 // Şifre sıfırlama kodlarını hafızada tutmak için (Test amaçlı yapıdır, gerçekte Redis vb. kullanılır)
@@ -228,7 +252,7 @@ app.post('/api/auth/google', async (req, res) => {
 
         // Kullanıcı var mı kontrol et
         const [users] = await pool.query('SELECT * FROM users WHERE email = ?', [email]);
-        
+
         let userRecord;
 
         if (users.length === 0) {
@@ -236,7 +260,7 @@ app.post('/api/auth/google', async (req, res) => {
             const randomPassword = Math.random().toString(36).slice(-10) + Math.random().toString(36).slice(-10);
             const salt = await bcrypt.genSalt(10);
             const hashedPassword = await bcrypt.hash(randomPassword, salt);
-            
+
             const role = 'achiever'; // Varsayılan rol
 
             const [result] = await pool.query(
@@ -264,7 +288,7 @@ app.post('/api/auth/google', async (req, res) => {
             role: userRecord.role,
             name: `${userRecord.first_name} ${userRecord.last_name}`,
             points: userRecord.points || 0,
-            badges: [], 
+            badges: [],
             streak: userRecord.streak || 0
         };
 
@@ -533,17 +557,25 @@ app.get('/api/friends', authMiddleware, async (req, res) => {
         const [frs] = await pool.query(`
             SELECT u.id, u.first_name, u.last_name, u.role, u.points
             FROM friends f
-            JOIN users u ON u.id = f.user2_id
-            WHERE f.user1_id = ?
-        `, [req.userId]);
+            JOIN users u ON (u.id = CASE WHEN f.user1_id = ? THEN f.user2_id ELSE f.user1_id END)
+            WHERE f.user1_id = ? OR f.user2_id = ?
+        `, [req.userId, req.userId, req.userId]);
 
-        const friends = frs.map(f => ({
-            id: f.id,
-            name: f.first_name + ' ' + f.last_name,
-            avatar: f.role === 'coach' ? '👨‍🏫' : '👩',
-            pts: f.points || 0,
-            online: !!activeSockets[f.id]
-        }));
+        // Deduplicate
+        const seen = new Set();
+        const friends = [];
+        for (const f of frs) {
+            if (f.id === req.userId || seen.has(f.id)) continue;
+            seen.add(f.id);
+            friends.push({
+                id: f.id,
+                name: f.first_name + ' ' + f.last_name,
+                role: f.role || 'achiever',
+                avatar: f.role === 'coach' ? '👨‍🏫' : '👩',
+                pts: f.points || 0,
+                online: !!activeSockets[f.id]
+            });
+        }
         res.status(200).json({ friends });
     } catch (err) {
         res.status(500).json({ message: 'Hata' });
@@ -673,6 +705,60 @@ app.post('/api/challenges/:id/follow', authMiddleware, async (req, res) => {
 // ==========================================
 
 // GET current user info
+app.patch('/api/users/profile', authMiddleware, async (req, res) => {
+    try {
+        const { firstName, lastName, email } = req.body;
+        if (!firstName || !lastName || !email) return res.status(400).json({ message: 'Tüm alanlar zorunludur' });
+
+        const [existing] = await pool.query('SELECT id FROM users WHERE email = ? AND id != ?', [email, req.userId]);
+        if (existing.length > 0) return res.status(400).json({ message: 'Bu email zaten kullanılıyor' });
+
+        await pool.query(
+            'UPDATE users SET first_name = ?, last_name = ?, email = ? WHERE id = ?',
+            [firstName, lastName, email, req.userId]
+        );
+
+        res.json({ message: 'Profil güncellendi' });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Sunucu hatası' });
+    }
+});
+
+app.post('/api/users/avatar', authMiddleware, async (req, res) => {
+    try {
+        const { avatar } = req.body;
+        await pool.query('UPDATE users SET avatar = ? WHERE id = ?', [avatar, req.userId]);
+        res.json({ message: 'Fotoğraf güncellendi' });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Sunucu hatası' });
+    }
+});
+
+app.post('/api/auth/change-password', authMiddleware, async (req, res) => {
+    try {
+        const { currentPassword, newPassword } = req.body;
+        if (!currentPassword || !newPassword) return res.status(400).json({ message: 'Eksik bilgi' });
+
+        const [rows] = await pool.query('SELECT password FROM users WHERE id = ?', [req.userId]);
+        if (rows.length === 0) return res.status(404).json({ message: 'Kullanıcı bulunamadı' });
+
+        const isValid = await bcrypt.compare(currentPassword, rows[0].password);
+        if (!isValid) return res.status(400).json({ message: 'Mevcut şifre yanlış' });
+
+        const salt = await bcrypt.genSalt(10);
+        const hashed = await bcrypt.hash(newPassword, salt);
+        await pool.query('UPDATE users SET password = ? WHERE id = ?', [hashed, req.userId]);
+
+        res.json({ message: 'Şifre güncellendi' });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Sunucu hatası' });
+    }
+});
+
+// GET current user info
 app.get('/api/users/me', authMiddleware, async (req, res) => {
     try {
         const [users] = await pool.query('SELECT id, first_name, last_name, email, role, points, streak, last_streak_date FROM users WHERE id = ?', [req.userId]);
@@ -710,7 +796,7 @@ app.patch('/api/users/streak', authMiddleware, async (req, res) => {
         const m = String(now.getMonth() + 1).padStart(2, '0');
         const d = String(now.getDate()).padStart(2, '0');
         const todayStr = `${y}-${m}-${d}`;
-        
+
         let newStreak = 1;
 
         if (lastStreakDate) {
@@ -726,7 +812,7 @@ app.patch('/api/users/streak', authMiddleware, async (req, res) => {
 
             const lastDate = new Date(lastDateStr);
             const todayDate = new Date(todayStr);
-            
+
             const diffTime = todayDate - lastDate;
             const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
 
@@ -933,7 +1019,7 @@ app.post('/api/notifications/subscribe', authMiddleware, async (req, res) => {
         if (!subscription) return res.status(400).json({ message: 'Abonelik bilgisi eksik' });
 
         const subscriptionStr = JSON.stringify(subscription);
-        
+
         await pool.query(
             'INSERT INTO push_subscriptions (user_id, subscription_data) VALUES (?, ?) ON DUPLICATE KEY UPDATE subscription_data = ?',
             [req.userId, subscriptionStr, subscriptionStr]
@@ -960,14 +1046,34 @@ app.get('/api/todos', authMiddleware, async (req, res) => {
 // POST Todo
 app.post('/api/todos', authMiddleware, async (req, res) => {
     try {
-        const { name, time, priority } = req.body;
+        let { name, time, priority, targetUserId } = req.body;
         if (!name) return res.status(400).json({ message: 'Ad zorunludur' });
+
+        let finalUserId = req.userId;
+        if (targetUserId) {
+            // Verify friendship (both directions) to ensure the coach has access
+            const [fr] = await pool.query(
+                'SELECT * FROM friends WHERE (user1_id = ? AND user2_id = ?) OR (user1_id = ? AND user2_id = ?)',
+                [req.userId, targetUserId, targetUserId, req.userId]
+            );
+            if (fr.length === 0) return res.status(403).json({ message: 'Yetkiniz yok' });
+            finalUserId = targetUserId;
+            name = `[Coach] ${name}`;
+        }
 
         const [result] = await pool.query(
             'INSERT INTO todos (user_id, name, time, priority) VALUES (?, ?, ?, ?)',
-            [req.userId, name, time || null, priority || 'medium']
+            [finalUserId, name, time || null, priority || 'medium']
         );
-        res.status(201).json({ id: result.insertId, name, time, priority, done: 0 });
+
+        const newTodo = { id: result.insertId, name, time: time || null, priority: priority || 'medium', done: 0 };
+
+        // If assigning to achiever, notify them in real-time via socket
+        if (targetUserId && activeSockets[targetUserId]) {
+            io.to(activeSockets[targetUserId]).emit('new_todo_assigned', newTodo);
+        }
+
+        res.status(201).json(newTodo);
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: 'Hata' });
@@ -987,7 +1093,7 @@ app.delete('/api/todos/:id', authMiddleware, async (req, res) => {
             }
         }
         await pool.query('DELETE FROM todos WHERE id = ? AND user_id = ?', [req.params.id, req.userId]);
-        
+
         // Get updated points
         const [userRows] = await pool.query('SELECT points FROM users WHERE id = ?', [req.userId]);
         const newPoints = userRows[0]?.points || 0;
@@ -1013,7 +1119,7 @@ app.put('/api/todos/:id', authMiddleware, async (req, res) => {
         const newPriority = priority || 'medium';
 
         // Update todo
-        await pool.query('UPDATE todos SET name = ?, time = ?, priority = ? WHERE id = ? AND user_id = ?', 
+        await pool.query('UPDATE todos SET name = ?, time = ?, priority = ? WHERE id = ? AND user_id = ?',
             [name, time || null, newPriority, req.params.id, req.userId]);
 
         // Adjust points if done and priority changed
@@ -1066,8 +1172,11 @@ app.patch('/api/todos/:id/toggle', authMiddleware, async (req, res) => {
 // GET Habits
 app.get('/api/habits', authMiddleware, async (req, res) => {
     try {
-        const [habits] = await pool.query('SELECT * FROM habits WHERE user_id = ? ORDER BY created_at DESC', [req.userId]);
-        res.status(200).json({ habits });
+        const [rows] = await pool.query(
+            'SELECT id, name, target, `current`, unit, cycle_hours, done FROM habits WHERE user_id = ? ORDER BY created_at DESC',
+            [req.userId]
+        );
+        res.status(200).json({ habits: rows });
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: 'Hata' });
@@ -1076,15 +1185,15 @@ app.get('/api/habits', authMiddleware, async (req, res) => {
 
 // POST Habit
 app.post('/api/habits', authMiddleware, async (req, res) => {
+    const { name, target, current, unit, cycleHours } = req.body;
     try {
-        const { name, interval_hours } = req.body;
         if (!name) return res.status(400).json({ message: 'Ad zorunludur' });
 
         const [result] = await pool.query(
-            'INSERT INTO habits (user_id, name, interval_hours, last_completed_at) VALUES (?, ?, ?, NOW())',
-            [req.userId, name, interval_hours || 6]
+            'INSERT INTO habits (user_id, name, target, current, unit, cycle_hours) VALUES (?, ?, ?, ?, ?, ?)',
+            [req.userId, name, target || 0, current || 0, unit || '', cycleHours || 0]
         );
-        res.status(201).json({ id: result.insertId, name, interval_hours, done: 0 });
+        res.status(201).json({ id: result.insertId, name, cycleHours, done: 0 });
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: 'Hata' });
@@ -1112,7 +1221,7 @@ app.patch('/api/habits/:id/toggle', authMiddleware, async (req, res) => {
                 'UPDATE habits SET done = ?, notified = 0, last_completed_at = IF(? = 1, NOW(), last_completed_at) WHERE id = ?',
                 [newDone, newDone, req.params.id]
             );
-            
+
             // Log history update
             if (newDone === 1) {
                 await pool.query('INSERT IGNORE INTO habit_logs (habit_id, user_id, completed_date) VALUES (?, ?, CURDATE())', [req.params.id, req.userId]);
@@ -1121,6 +1230,21 @@ app.patch('/api/habits/:id/toggle', authMiddleware, async (req, res) => {
             }
         }
         res.status(200).json({ message: 'Durum güncellendi' });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Hata' });
+    }
+});
+
+// PUT Update Habit
+app.put('/api/habits/:id', authMiddleware, async (req, res) => {
+    try {
+        const { name, target, current, unit, cycleHours } = req.body;
+        await pool.query(
+            'UPDATE habits SET name = ?, target = ?, current = ?, unit = ?, cycle_hours = ? WHERE id = ? AND user_id = ?',
+            [name, target, current, unit, cycleHours || 0, req.params.id, req.userId]
+        );
+        res.status(200).json({ message: 'Güncellendi' });
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: 'Hata' });
@@ -1143,9 +1267,9 @@ app.post('/api/habits/:id/logs/toggle', authMiddleware, async (req, res) => {
     try {
         const { dateStr } = req.body;
         if (!dateStr) return res.status(400).json({ message: 'Tarih gereklidir' });
-        
+
         const [existing] = await pool.query('SELECT * FROM habit_logs WHERE habit_id = ? AND user_id = ? AND completed_date = ?', [req.params.id, req.userId, dateStr]);
-        
+
         if (existing.length > 0) {
             await pool.query('DELETE FROM habit_logs WHERE habit_id = ? AND user_id = ? AND completed_date = ?', [req.params.id, req.userId, dateStr]);
             res.status(200).json({ message: 'Log silindi', action: 'deleted' });
@@ -1264,7 +1388,7 @@ app.post('/chat', authMiddleware, async (req, res) => {
             return res.json({ content: [{ text: "Üzgünüm, AI asistanı şu anda aktif değil (API anahtarı eksik)." }] });
         }
         const { messages, system } = req.body;
-        
+
         const contents = messages.map(msg => ({
             role: msg.role === 'assistant' ? 'model' : 'user',
             parts: [{ text: msg.content }]
@@ -1279,7 +1403,7 @@ app.post('/chat', authMiddleware, async (req, res) => {
         });
 
         const replyText = response.text;
-        
+
         res.json({ content: [{ text: replyText }] });
     } catch (err) {
         console.error("Gemini Chat Hatası:", err);

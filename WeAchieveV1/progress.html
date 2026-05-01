@@ -25,6 +25,22 @@ body{background:var(--surface);}
 .t-cell:hover{transform:scale(1.3);}
 .chart-canvas{width:100%;height:160px;}
 
+/* ── ACTIVITY CALENDAR ── */
+.activity-nav { display: flex; align-items: center; gap: 1rem; }
+.activity-nav button { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 0.2rem 0.7rem; cursor: pointer; font-weight: bold; transition: all 0.2s; }
+.activity-nav button:hover { background: var(--surface2); border-color: var(--accent); color: var(--accent); }
+.cal-grid-wrapper { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.cal-day-header { text-align: center; font-size: 0.75rem; font-weight: bold; color: var(--text-muted); padding: 0.4rem 0; font-family: var(--font); }
+.cal-day-cell { background: #fff; border: 1px solid var(--border); border-radius: 8px; min-height: 90px; padding: 0.4rem; display: flex; flex-direction: column; gap: 0.25rem; transition: border-color 0.2s; }
+.cal-day-cell:hover { border-color: var(--accent-light); }
+.cal-day-cell.empty { background: transparent; border: none; }
+.cal-day-cell.today { border: 1.5px solid var(--accent); background: #f8fafc; }
+.cal-date-num { font-size: 0.75rem; font-weight: bold; margin-bottom: 0.3rem; color: var(--text-muted); font-family: var(--font); }
+.cal-item { font-size: 0.65rem; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 0.2rem 0.4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 0.25rem; }
+.cal-item.todo { border-left: 3px solid var(--blue); }
+.cal-item.habit { border-left: 3px solid var(--gold); }
+.cal-item.pending { opacity: 0.45; filter: grayscale(100%); background: #f8fafc; border-left-color: #cbd5e1; }
+
 /* ── MONTHS GRID — 3 columns ── */
 .months-heading{font-family:var(--font);font-size:1.1rem;font-weight:800;text-align:center;margin-bottom:1.25rem;}
 .months-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1.25rem;}
@@ -76,19 +92,24 @@ body{background:var(--surface);}
 </nav>
 
 <div class="page-wrap">
-  <div class="top-grid">
-    <div class="section-card">
-      <div class="sec-title">
-        Monthly Habit Tracker
-        <button class="dropdown-btn" id="habitDropBtn" onclick="toggleHabitDropdown()">▼</button>
+  <div class="top-grid" style="grid-template-columns: 1fr;">
+    <div class="section-card full-width">
+      <div class="sec-title" style="justify-content: space-between;">
+        <span>📅 Monthly Activity Calendar</span>
+        <div class="activity-nav">
+          <button onclick="changeActivityMonth(-1)">‹</button>
+          <span id="activityMonthLabel" style="font-weight: 700;">April 2026</span>
+          <button onclick="changeActivityMonth(1)">›</button>
+        </div>
       </div>
-      <div class="habit-selector" id="habitSelector"></div>
-      <div id="trackerWrap"></div>
+      <div style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1rem;">Shows your completed Habits and Daily To-Dos for the selected month.</div>
+      <div class="cal-grid-wrapper" id="activityGrid"></div>
     </div>
-    <div class="section-card">
-      <div class="sec-title">Monthly Goal Completion (%)</div>
-      <canvas class="chart-canvas" id="goalChart"></canvas>
-    </div>
+  </div>
+
+  <div class="section-card" style="margin-bottom: 1.5rem;">
+    <div class="sec-title">Monthly Goal Completion (%)</div>
+    <canvas class="chart-canvas" id="goalChart"></canvas>
   </div>
 
   <div class="months-heading">📅 Yearly Goals — Monthly Breakdown</div>
@@ -107,6 +128,7 @@ body{background:var(--surface);}
   </div>
 </div>
 
+<script src="http://localhost:5000/socket.io/socket.io.js"></script>
 <script src="app.js"></script>
 <script>
 // ── Month illustrations (embedded, no server needed) ──
@@ -176,48 +198,79 @@ function computePctData(){
 }
 let goalPctData=computePctData();
 
-// ── Habit tracker ──
-let habits=[{id:1,name:'Drink water'},{id:2,name:'Read book'},{id:3,name:'Exercise'}];
-let selectedHabitId=habits[0]?.id||null;
-let habitDropOpen=false;
+// ── Activity Calendar ──
+let activityDate = new Date();
+activityDate.setDate(1); // Start at 1st of current month
 
-function getTrackerKey(hid){return 'wa_tracker_'+hid;}
-function getTrackerData(hid){try{return JSON.parse(localStorage.getItem(getTrackerKey(hid))||'{}');}catch{return {};}}
-function setTrackerData(hid,data){localStorage.setItem(getTrackerKey(hid),JSON.stringify(data));}
+function changeActivityMonth(delta) {
+  activityDate.setMonth(activityDate.getMonth() + delta);
+  renderActivityCalendar();
+}
 
-function toggleHabitDropdown(){
-  habitDropOpen=!habitDropOpen;
-  document.getElementById('habitSelector').classList.toggle('show',habitDropOpen);
-  document.getElementById('habitDropBtn').classList.toggle('open',habitDropOpen);
-}
-function renderHabitSelector(){
-  document.getElementById('habitSelector').innerHTML=habits.map(h=>`
-    <div class="habit-opt ${h.id===selectedHabitId?'selected':''}" onclick="selectHabit(${h.id})">${h.name}</div>`).join('');
-}
-function selectHabit(id){
-  selectedHabitId=id;habitDropOpen=false;
-  document.getElementById('habitSelector').classList.remove('show');
-  document.getElementById('habitDropBtn').classList.remove('open');
-  renderHabitSelector();renderTracker();
-}
-const DAYS_LBL=['M','T','W','T','F','S','S'];
-function renderTracker(){
-  const data=getTrackerData(selectedHabitId);
-  let html='';
-  DAYS_LBL.forEach((d,row)=>{
-    html+=`<div class="tracker-row"><div class="t-label">${d}</div>`;
-    for(let col=0;col<30;col++){
-      const key=row+'_'+col;
-      html+=`<div class="t-cell ${data[key]?'done':''}" onclick="toggleCell(${row},${col})"></div>`;
-    }
-    html+='</div>';
+function renderActivityCalendar() {
+  const year = activityDate.getFullYear();
+  const month = activityDate.getMonth();
+  
+  document.getElementById('activityMonthLabel').textContent = MONTH_NAMES[month] + ' ' + year;
+  
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const firstDay = new Date(year, month, 1).getDay();
+  let startOffset = firstDay === 0 ? 6 : firstDay - 1;
+  
+  const grid = document.getElementById('activityGrid');
+  if(!grid) return;
+  
+  let html = '';
+  const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  dayNames.forEach(d => {
+    html += `<div class="cal-day-header">${d}</div>`;
   });
-  document.getElementById('trackerWrap').innerHTML=html;
-}
-function toggleCell(row,col){
-  const data=getTrackerData(selectedHabitId);
-  data[row+'_'+col]=!data[row+'_'+col];
-  setTrackerData(selectedHabitId,data);renderTracker();
+  
+  for (let i = 0; i < startOffset; i++) {
+    html += `<div class="cal-day-cell empty"></div>`;
+  }
+  
+  const today = new Date();
+  
+  for (let day = 1; day <= daysInMonth; day++) {
+    const isToday = year === today.getFullYear() && month === today.getMonth() && day === today.getDate();
+    const dateKey = `${year}_${month + 1}_${day}`;
+    const todoKey = 'wa_todos_' + dateKey;
+    const habitKey = 'wa_habit_log_' + dateKey;
+    
+    let completedItemsHtml = '';
+    
+    try {
+      const todos = JSON.parse(localStorage.getItem(todoKey) || '[]');
+      todos.forEach(t => {
+        if (t.done) {
+          completedItemsHtml += `<div class="cal-item todo" title="${t.name}">📋 ${t.name}</div>`;
+        } else {
+          completedItemsHtml += `<div class="cal-item todo pending" title="${t.name}">📋 ${t.name}</div>`;
+        }
+      });
+    } catch(e) {}
+    
+    try {
+      const allHabits = JSON.parse(localStorage.getItem('wa_habits') || '[]');
+      const habitsLog = JSON.parse(localStorage.getItem(habitKey) || '[]');
+      allHabits.forEach(h => {
+        if (habitsLog.includes(h.name)) {
+          completedItemsHtml += `<div class="cal-item habit" title="${h.name}">🔄 ${h.name}</div>`;
+        } else {
+          completedItemsHtml += `<div class="cal-item habit pending" title="${h.name}">🔄 ${h.name}</div>`;
+        }
+      });
+    } catch(e) {}
+    
+    html += `
+      <div class="cal-day-cell ${isToday ? 'today' : ''}">
+        <div class="cal-date-num">${day}</div>
+        ${completedItemsHtml}
+      </div>`;
+  }
+  
+  grid.innerHTML = html;
 }
 
 // ── Render months (3 columns, with illustration) ──
@@ -370,7 +423,7 @@ if(urlParams.get('viewOnly')==='1'){
 }
 
 // ── Init ──
-renderHabitSelector();renderTracker();renderMonths();
+renderActivityCalendar();renderMonths();
 setTimeout(drawChart,100);
 // Load goals from API if logged in, then re-render
 loadGoalsFromAPI();

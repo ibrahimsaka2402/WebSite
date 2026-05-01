@@ -12,6 +12,66 @@ function setToken(t)   { localStorage.setItem('wa_token', t); }
 function clearAuth()   { localStorage.removeItem('wa_token'); localStorage.removeItem('wa_user'); }
 function isLoggedIn()  { return !!getToken(); }
 
+// ── Global Socket.io Initialization ──
+let globalSocket = null;
+
+function initGlobalSocket() {
+  if (!isLoggedIn()) return;
+  
+  // Connect to the backend
+  globalSocket = io('http://localhost:5000');
+  
+  const u = getUser();
+  if (u) {
+    globalSocket.emit('register', u.id);
+  }
+
+  // Global listeners for real-time notifications
+  globalSocket.on('new_friend_request', () => {
+    showToast('You have a new friend request! 👤');
+    if (typeof loadRequests === 'function') loadRequests();
+  });
+
+  globalSocket.on('friend_request_accepted', () => {
+    showToast('Friend request accepted! 🎉');
+    if (typeof loadFriends === 'function') loadFriends();
+  });
+
+  globalSocket.on('new_message', (msg) => {
+    showToast('New message! 💬');
+    if (typeof localMsgs !== 'undefined' && msg && msg.sender_id) {
+      if (!localMsgs[msg.sender_id]) localMsgs[msg.sender_id] = [];
+      localMsgs[msg.sender_id].push({ mine: false, text: msg.text });
+      if (typeof activeFriendId !== 'undefined' && activeFriendId === msg.sender_id && typeof renderMsgs === 'function') {
+        renderMsgs();
+      }
+      if (typeof friends !== 'undefined' && typeof renderFriends === 'function') {
+        const f = friends.find(x => x.id === msg.sender_id);
+        if (f) { f.preview = msg.text; renderFriends(); }
+      }
+    }
+  });
+
+  globalSocket.on('challenges_updated', () => {
+    if (typeof loadChallenges === 'function') loadChallenges();
+  });
+
+  // Coach assigned a new task to this achiever — add it to their list instantly
+  globalSocket.on('new_todo_assigned', (todo) => {
+    showToast('📋 Koçunuz size yeni bir görev atadı!');
+    if (typeof tasks !== 'undefined' && Array.isArray(tasks)) {
+      tasks.unshift(todo);
+      if (typeof renderTodos === 'function') renderTodos();
+    }
+  });
+
+  // A new coaching request arrived (for coaches)
+  globalSocket.on('new_coach_request', () => {
+    showToast('🔔 Yeni bir coaching isteği var!');
+    if (typeof loadCoachRequests === 'function') loadCoachRequests();
+  });
+}
+
 function authHeaders() {
   return {
     'Content-Type': 'application/json',
@@ -20,8 +80,6 @@ function authHeaders() {
 }
 
 // ── API wrapper ──
-// All fetch calls follow this pattern. When backend is ready,
-// remove the mock block and uncomment the fetch block.
 async function apiCall(method, endpoint, body = null) {
   const options = { method, headers: authHeaders() };
   if (body) options.body = JSON.stringify(body);
@@ -51,8 +109,6 @@ async function addPoints(amount) {
   u.points = Math.max(0, (u.points || 0) + amount);
   setUser(u);
   updatePointsDisplay();
-  // TODO: PATCH /api/users/points { delta: amount }
-  // try { await apiCall('PATCH', '/users/points', { delta: amount }); } catch(e){}
 }
 function updatePointsDisplay() {
   const pts = getUserPoints();
@@ -71,8 +127,6 @@ async function awardBadge(badge) {
   if (!u.badges.includes(badge)) {
     u.badges.push(badge); setUser(u);
     showToast('🏅 Badge earned: ' + badge, 'success');
-    // TODO: POST /api/users/badges { badge }
-    // try { await apiCall('POST', '/users/badges', { badge }); } catch(e){}
   }
 }
 
@@ -82,12 +136,7 @@ async function incrementStreak() {
   const u = getUser(); if (!u) return;
   u.streak = (u.streak || 0) + 1; setUser(u);
   if (u.streak >= 7) await awardBadge('7-Day Streak 🗓️');
-  // TODO: PATCH /api/users/streak
-  // try { await apiCall('PATCH', '/users/streak'); } catch(e){}
 }
-
-// ── Friends & Requests (moved logic to individual pages or API) ──
-// Data removed. Use real API calls.
 
 // ── Toast notification ──
 function showToast(msg, type = 'success') {
@@ -103,3 +152,41 @@ function showToast(msg, type = 'success') {
   setTimeout(() => toast.classList.remove('show'), 3500);
 }
 
+// ── Browser Notifications (OS level) ──
+function requestNotificationPermission() {
+  if (!("Notification" in window)) return;
+  if (Notification.permission === "default") {
+    Notification.requestPermission();
+  }
+}
+
+function sendBrowserNotification(title, body) {
+  // Always show in-page toast as a reliable fallback
+  showToast('🔔 ' + title + ': ' + body);
+
+  if (!("Notification" in window)) return;
+
+  if (Notification.permission === "granted") {
+    try {
+      const n = new Notification(title, { body: body, icon: 'favicon.ico' });
+      n.onclick = () => { window.focus(); n.close(); };
+    } catch (e) {
+      console.error("Notification error:", e);
+    }
+  } else if (Notification.permission === "default") {
+    // Try to ask for permission on the spot, then send
+    Notification.requestPermission().then(perm => {
+      if (perm === "granted") {
+        new Notification(title, { body: body, icon: 'favicon.ico' });
+      }
+    });
+  }
+  // If "denied", toast above is already shown
+}
+
+// Automatically initialize socket connection if user is logged in
+window.addEventListener('DOMContentLoaded', () => {
+  if (typeof io !== 'undefined') {
+    initGlobalSocket();
+  }
+});

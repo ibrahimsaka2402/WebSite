@@ -378,35 +378,11 @@
   <script src="app.js"></script>
   <script>
     const API = 'http://localhost:5000/api';
-    const socket = io('http://localhost:5000');
 
     let friends = [];
     let localMsgs = {};
     let pendingRequests = [];
     let activeFriendId = null;
-
-    // Socket dinleyicileri
-    const u = getUser();
-    if (u) socket.emit('register', u.id);
-
-    socket.on('new_friend_request', () => {
-      showToast('You have a new friend request! 👤');
-      loadRequests();
-    });
-
-    socket.on('friend_request_accepted', () => {
-      loadFriends();
-    });
-
-    socket.on('new_message', (msg) => {
-      if (!localMsgs[msg.sender_id]) localMsgs[msg.sender_id] = [];
-      localMsgs[msg.sender_id].push({ mine: false, text: msg.text });
-      if (activeFriendId === msg.sender_id) renderMsgs();
-      showToast('New message! 💬');
-
-      const f = friends.find(x => x.id === msg.sender_id);
-      if (f) { f.preview = msg.text; renderFriends(); }
-    });
 
     // ── FETCH: load real friends ──
     async function loadFriends() {

@@ -232,9 +232,16 @@ body.bg-active.bg-dark nav.nav .nav-brand svg {
 
     <!-- ACHIEVERS -->
     <div class="section-card">
-      <div class="sec-title">Your Achievers</div>
+      <div class="sec-title">Your Achievers
+        <div style="display:flex;align-items:center;gap:.5rem;">
+          <button class="add-btn" style="position:relative;" onclick="openRequestsModal()">
+            🔔 Requests
+            <span id="requestsBadge" style="position:absolute;top:-6px;right:-6px;background:#ef4444;color:#fff;border-radius:50%;font-size:.65rem;font-weight:700;padding:1px 5px;min-width:16px;text-align:center;"></span>
+          </button>
+        </div>
+      </div>
       <table class="achievers-table">
-        <thead><tr><th>Profile</th><th>Status</th><th>Points</th><th>Notes <small style="font-weight:400;">(Monthly)</small></th></tr></thead>
+        <thead><tr><th>Profile</th><th>Status</th><th>Points</th><th>Notes <small style="font-weight:400;">(Monthly)</small></th><th>Actions</th></tr></thead>
         <tbody id="achieversBody"></tbody>
       </table>
     </div>
@@ -261,6 +268,37 @@ body.bg-active.bg-dark nav.nav .nav-brand svg {
   </div>
 </div>
 
+<!-- ASSIGN TASK MODAL -->
+<div class="modal-overlay" id="assignModal" onclick="if(event.target===this)closeAssignModal()">
+  <div class="modal">
+    <h3 id="assignModalTitle">📋 Görev Ata</h3>
+    <div class="form-group"><label>Görev Adı *</label><input type="text" id="assign-name" placeholder="Görev adı..."></div>
+    <div class="form-group"><label>Saat</label><input type="time" id="assign-time"></div>
+    <div class="form-group"><label>Öncelik</label>
+      <select id="assign-priority">
+        <option value="high">Yüksek</option>
+        <option value="medium" selected>Orta</option>
+        <option value="low">Düşük</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline btn-sm" onclick="closeAssignModal()">İptal</button>
+      <button class="btn btn-dark btn-sm" onclick="saveAssignTask()">Ata ✅</button>
+    </div>
+  </div>
+</div>
+
+<!-- COACH REQUESTS MODAL -->
+<div class="modal-overlay" id="requestsModal" onclick="if(event.target===this)closeRequestsModal()">
+  <div class="modal" style="width:500px;max-width:96vw;">
+    <h3>🔔 Coaching İstekleri</h3>
+    <div id="requestsList" style="max-height:360px;overflow-y:auto;"></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline btn-sm" onclick="closeRequestsModal()">Kapat</button>
+    </div>
+  </div>
+</div>
+
 <!-- ACHIEVER PROFILE MODAL (view only progress) -->
 <div class="modal-overlay" id="achModal" onclick="if(event.target===this)closeAchModal()">
   <div class="modal" style="width:600px;">
@@ -283,41 +321,45 @@ body.bg-active.bg-dark nav.nav .nav-brand svg {
   }
 })();
 
-let tasks=[
-  {id:1,name:"Helena's monthly progress check",time:'20:00',priority:'high',done:false},
-  {id:2,name:"New 2 Achievers' profile determination",time:'08:00',priority:'medium',done:false},
-  {id:3,name:"Alice's weekly check",time:'11:00',priority:'high',done:false},
-];
-let achievers=[
-  {id:1,name:'Helena',avatar:'👩',online:true,pts:15860,
-   notes:{'April 2026':'High motivation, lack discipline, daily check!','March 2026':'Good progress on reading habit.'}},
-  {id:2,name:'Erena',avatar:'👧',online:false,pts:2850,
-   notes:{'April 2026':'Preparing for uni entry exam. Habit for healthy life!'}},
-  {id:3,name:'Micheal',avatar:'👨',online:false,pts:25000,
-   notes:{'April 2026':'Last year uni student, check if everything goes well for grad project!','March 2026':'Grad project milestone reached.'}},
-];
-let editingTaskId=null;
-let nextId=20;
-const MONTHS_LIST=['January','February','March','April','May','June','July','August','September','October','November','December'];
+let tasks = [];
+let achievers = [];
+let editingTaskId = null;
+let assignTargetId = null;
+const MONTHS_LIST = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
-function getCurrentMonth(){
-  const d=new Date();
-  return MONTHS_LIST[d.getMonth()]+' '+d.getFullYear();
+function getCurrentMonth() {
+  const d = new Date();
+  return MONTHS_LIST[d.getMonth()] + ' ' + d.getFullYear();
 }
 
-function renderTodos(){
-  // FETCH WIRING:
-  // async function loadTodos() {
-  //   try { const data = await apiCall('GET', '/todos'); tasks = data.todos; renderTodos(); } catch(e){}
-  // }
-  const tb=document.getElementById('todoBody');
-  tb.innerHTML=tasks.map(t=>`
-    <tr class="${t.done?'done':''}">
+// ── TODOS (Real API) ──────────────────────────────────
+async function loadTodos() {
+  try {
+    const data = await apiCall('GET', '/todos');
+    tasks = (data.todos || []).map(t => ({
+      id: t.id,
+      name: t.name,
+      time: t.time,
+      priority: t.priority || 'medium',
+      done: !!t.done
+    }));
+  } catch(e) { tasks = []; }
+  renderTodos();
+}
+
+function renderTodos() {
+  const tb = document.getElementById('todoBody');
+  if (!tasks.length) {
+    tb.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:1rem;font-size:.85rem;">Henüz görev yok</td></tr>';
+    return;
+  }
+  tb.innerHTML = tasks.map(t => `
+    <tr class="${t.done ? 'done' : ''}">
       <td><label style="display:flex;align-items:center;gap:.5rem;cursor:pointer;">
-        <input type="checkbox" ${t.done?'checked':''} onchange="toggleTask(${t.id})" style="accent-color:var(--accent);width:14px;height:14px;">
+        <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask(${t.id})" style="accent-color:var(--accent);width:14px;height:14px;">
         <span class="task-name">${t.name}</span>
       </label></td>
-      <td style="color:var(--text-muted);font-size:.78rem;">${t.time||'—'}</td>
+      <td style="color:var(--text-muted);font-size:.78rem;">${t.time || '—'}</td>
       <td><span class="badge badge-${t.priority}">${t.priority[0].toUpperCase()+t.priority.slice(1)}</span></td>
       <td><div style="display:flex;gap:.15rem;">
         <button class="action-btn" onclick="editTask(${t.id})">✏️</button>
@@ -325,116 +367,220 @@ function renderTodos(){
       </div></td>
     </tr>`).join('');
 }
-function toggleTask(id){const t=tasks.find(x=>x.id===id);if(t)t.done=!t.done;renderTodos();}
-function deleteTask(id){tasks=tasks.filter(x=>x.id!==id);renderTodos();}
-function editTask(id){
-  editingTaskId=id;
-  const t=tasks.find(x=>x.id===id);
-  if(!t)return;
-  document.getElementById('todoModalTitle').textContent='Edit Task';
-  document.getElementById('tm-name').value=t.name;
-  document.getElementById('tm-time').value=t.time||'';
-  document.getElementById('tm-priority').value=t.priority;
-  document.getElementById('todoModal').classList.add('open');
-}
-function openTodoModal(){
-  editingTaskId=null;
-  document.getElementById('todoModalTitle').textContent='Add Task';
-  document.getElementById('tm-name').value='';
-  document.getElementById('tm-time').value='';
-  document.getElementById('tm-priority').value='low';
-  document.getElementById('todoModal').classList.add('open');
-  setTimeout(()=>document.getElementById('tm-name').focus(),80);
-}
-function closeTodoModal(){document.getElementById('todoModal').classList.remove('open');}
-function saveTodo(){
-  const name=document.getElementById('tm-name').value.trim();
-  if(!name){showToast('Task name required','error');return;}
-  const time=document.getElementById('tm-time').value;
-  const priority=document.getElementById('tm-priority').value;
-  if(editingTaskId){
-    const t=tasks.find(x=>x.id===editingTaskId);
-    if(t){t.name=name;t.time=time;t.priority=priority;}
-    // FETCH WIRING:
-    // try { await apiCall('PUT', `/todos/${editingTaskId}`, {name, time, priority}); } catch(e){}
-  } else {
-    tasks.push({id:nextId++,name,time,priority,done:false});
-    // FETCH WIRING:
-    // try { const d = await apiCall('POST', '/todos', {name, time, priority}); tasks[tasks.length-1].id = d.id; } catch(e){}
-  }
-  renderTodos();closeTodoModal();
+
+async function toggleTask(id) {
+  const t = tasks.find(x => x.id === id);
+  if (!t) return;
+  t.done = !t.done;
+  renderTodos();
+  try { await apiCall('PATCH', `/todos/${id}`, { done: t.done }); } catch(e) {}
 }
 
-function renderAchievers(){
-  // FETCH WIRING:
-  // async function loadAchievers() {
-  //   try { const data = await apiCall('GET', '/coach/achievers'); achievers = data.achievers; renderAchievers(); } catch(e){}
-  // }
-  const sorted=[...achievers].sort((a,b)=>(b.online?1:0)-(a.online?1:0));
-  document.getElementById('achieversBody').innerHTML=sorted.map(a=>{
-    const curMonth=getCurrentMonth();
-    const curNote=a.notes[curMonth]||'';
-    const pastMonths=Object.keys(a.notes).filter(m=>m!==curMonth);
+async function deleteTask(id) {
+  tasks = tasks.filter(x => x.id !== id);
+  renderTodos();
+  try { await apiCall('DELETE', `/todos/${id}`); } catch(e) {}
+}
+
+function editTask(id) {
+  editingTaskId = id;
+  const t = tasks.find(x => x.id === id);
+  if (!t) return;
+  document.getElementById('todoModalTitle').textContent = 'Edit Task';
+  document.getElementById('tm-name').value = t.name;
+  document.getElementById('tm-time').value = t.time || '';
+  document.getElementById('tm-priority').value = t.priority;
+  document.getElementById('todoModal').classList.add('open');
+}
+
+function openTodoModal() {
+  editingTaskId = null;
+  document.getElementById('todoModalTitle').textContent = 'Add Task';
+  document.getElementById('tm-name').value = '';
+  document.getElementById('tm-time').value = '';
+  document.getElementById('tm-priority').value = 'low';
+  document.getElementById('todoModal').classList.add('open');
+  setTimeout(() => document.getElementById('tm-name').focus(), 80);
+}
+
+function closeTodoModal() { document.getElementById('todoModal').classList.remove('open'); }
+
+async function saveTodo() {
+  const name = document.getElementById('tm-name').value.trim();
+  if (!name) { showToast('Görev adı gerekli', 'error'); return; }
+  const time = document.getElementById('tm-time').value;
+  const priority = document.getElementById('tm-priority').value;
+  try {
+    if (editingTaskId) {
+      await apiCall('PUT', `/todos/${editingTaskId}`, { name, time, priority });
+      const t = tasks.find(x => x.id === editingTaskId);
+      if (t) { t.name = name; t.time = time; t.priority = priority; }
+    } else {
+      const d = await apiCall('POST', '/todos', { name, time, priority });
+      tasks.unshift({ id: d.id, name: d.name, time: d.time, priority: d.priority, done: false });
+    }
+  } catch(e) { showToast('Kaydedilemedi', 'error'); return; }
+  renderTodos();
+  closeTodoModal();
+}
+
+// ── ACHIEVERS (Real API) ──────────────────────────────
+async function loadAchievers() {
+  try {
+    const data = await apiCall('GET', '/friends');
+    achievers = (data.friends || []).filter(f => f.role === 'achiever' || !f.role || true).map(f => ({
+      id: f.id,
+      name: f.name,
+      avatar: f.avatar || '👤',
+      online: f.online || false,
+      pts: f.pts || 0,
+      notes: {}
+    }));
+  } catch(e) { achievers = []; }
+  renderAchievers();
+}
+
+function renderAchievers() {
+  const tb = document.getElementById('achieversBody');
+  if (!achievers.length) {
+    tb.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:1.5rem;font-size:.85rem;">Henüz achiever yok. Birisi size coaching isteği gönderdiğinde burada görünür.</td></tr>';
+    return;
+  }
+  const sorted = [...achievers].sort((a,b) => (b.online?1:0)-(a.online?1:0));
+  tb.innerHTML = sorted.map(a => {
+    const curMonth = getCurrentMonth();
+    const curNote = a.notes[curMonth] || '';
     return `<tr>
       <td><div style="display:flex;align-items:center;gap:.6rem;">
         <div class="ach-avatar">${a.avatar}</div>
-        <span class="ach-name-link" onclick="viewAchieverProgress(${a.id})">${a.name}</span>
+        <span class="ach-name-link">${a.name}</span>
       </div></td>
-      <td><span class="dot ${a.online?'dot-green':'dot-red'}"></span></td>
-      <td style="font-family:var(--font);font-size:.85rem;font-weight:600;">${a.pts.toLocaleString()} pts</td>
-      <td style="min-width:220px;">
-        <div style="display:flex;align-items:flex-start;gap:.3rem;">
-          <div style="flex:1;">
-            <div style="font-size:.75rem;font-weight:700;color:var(--text-muted);font-family:var(--font);margin-bottom:.2rem;">${curMonth}</div>
-            <div class="note-cell" id="noteText_${a.id}">${curNote||'<em>No note yet</em>'}</div>
-            <div style="display:none;margin-top:.35rem;" id="noteEditRow_${a.id}">
-              <textarea id="noteTA_${a.id}" style="width:100%;font-size:.78rem;min-height:50px;border-radius:6px;border:1.5px solid var(--border);padding:.4rem;font-family:var(--font-body);">${curNote}</textarea>
-              <div style="display:flex;gap:.35rem;margin-top:.3rem;">
-                <button class="btn btn-dark btn-xs" onclick="saveAchNote(${a.id})">Save</button>
-                <button class="btn btn-outline btn-xs" onclick="cancelAchNote(${a.id})">Cancel</button>
-              </div>
-            </div>
+      <td><span class="dot ${a.online ? 'dot-green' : 'dot-red'}"></span></td>
+      <td style="font-family:var(--font);font-size:.85rem;font-weight:600;">${(a.pts||0).toLocaleString()} pts</td>
+      <td>
+        <div style="font-size:.75rem;font-weight:700;color:var(--text-muted);font-family:var(--font);margin-bottom:.2rem;">${curMonth}</div>
+        <div class="note-cell" id="noteText_${a.id}">${curNote || '<em>Henüz not yok</em>'}</div>
+        <div style="display:none;margin-top:.35rem;" id="noteEditRow_${a.id}">
+          <textarea id="noteTA_${a.id}" style="width:100%;font-size:.78rem;min-height:50px;border-radius:6px;border:1.5px solid var(--border);padding:.4rem;">${curNote}</textarea>
+          <div style="display:flex;gap:.35rem;margin-top:.3rem;">
+            <button class="btn btn-dark btn-xs" onclick="saveAchNote(${a.id})">Save</button>
+            <button class="btn btn-outline btn-xs" onclick="cancelAchNote(${a.id})">Cancel</button>
           </div>
-          <button class="action-btn" onclick="editAchNote(${a.id})" title="Edit note">✏️</button>
-          ${pastMonths.length?`<button class="note-history-btn" id="histBtn_${a.id}" onclick="toggleHistory(${a.id})" title="Past notes">▼</button>`:''}
         </div>
-        ${pastMonths.length?`<div class="note-history-panel" id="histPanel_${a.id}">
-          ${pastMonths.map(m=>`<div class="note-month">${m}</div><div style="font-size:.75rem;color:var(--text-muted);">${a.notes[m]}</div>`).join('<hr style="margin:.4rem 0;border:none;border-top:1px solid var(--border);">')}
-        </div>`:''}
+      </td>
+      <td>
+        <button class="action-btn" onclick="editAchNote(${a.id})" title="Note ekle">✏️</button>
+        <button class="btn btn-dark btn-xs" style="margin-top:.3rem;" onclick="openAssignModal(${a.id}, '${a.name}')">📋 Görev Ata</button>
       </td>
     </tr>`;
   }).join('');
 }
-function editAchNote(id){
-  document.getElementById('noteText_'+id).style.display='none';
-  document.getElementById('noteEditRow_'+id).style.display='block';
-  document.getElementById('noteTA_'+id).focus();
+
+function editAchNote(id) {
+  document.getElementById('noteText_'+id).style.display = 'none';
+  document.getElementById('noteEditRow_'+id).style.display = 'block';
 }
-function cancelAchNote(id){
-  document.getElementById('noteText_'+id).style.display='block';
-  document.getElementById('noteEditRow_'+id).style.display='none';
+function cancelAchNote(id) {
+  document.getElementById('noteText_'+id).style.display = 'block';
+  document.getElementById('noteEditRow_'+id).style.display = 'none';
 }
-function saveAchNote(id){
-  const val=document.getElementById('noteTA_'+id).value.trim();
-  const a=achievers.find(x=>x.id===id);
-  if(a){a.notes[getCurrentMonth()]=val;} // TODO: POST /api/coach/achiever-note
+function saveAchNote(id) {
+  const val = document.getElementById('noteTA_'+id).value.trim();
+  const a = achievers.find(x => x.id === id);
+  if (a) a.notes[getCurrentMonth()] = val;
   cancelAchNote(id);
-  renderAchievers();showToast('Note saved ✅');
+  renderAchievers();
+  showToast('Not kaydedildi ✅');
 }
-function toggleHistory(id){
-  const panel=document.getElementById('histPanel_'+id);
-  const btn=document.getElementById('histBtn_'+id);
-  if(panel){panel.classList.toggle('show');btn&&btn.classList.toggle('open');}
+
+// ── ASSIGN TASK MODAL ─────────────────────────────────
+function openAssignModal(achieverId, achieverName) {
+  assignTargetId = achieverId;
+  document.getElementById('assignModalTitle').textContent = `📋 ${achieverName} için Görev Ata`;
+  document.getElementById('assign-name').value = '';
+  document.getElementById('assign-time').value = '';
+  document.getElementById('assign-priority').value = 'medium';
+  document.getElementById('assignModal').classList.add('open');
+  setTimeout(() => document.getElementById('assign-name').focus(), 80);
 }
-function viewAchieverProgress(id){
-  const a=achievers.find(x=>x.id===id);if(!a)return;
-  // Save coach profile so progresses.html knows who is viewing
-  const coachData={id:10,name:document.getElementById('coachName')?.textContent||'Jack',avatar:'👨‍🏫',color:'#6366f1'};
+function closeAssignModal() { document.getElementById('assignModal').classList.remove('open'); }
+
+async function saveAssignTask() {
+  const name = document.getElementById('assign-name').value.trim();
+  if (!name) { showToast('Görev adı gerekli', 'error'); return; }
+  const time = document.getElementById('assign-time').value;
+  const priority = document.getElementById('assign-priority').value;
+  try {
+    await apiCall('POST', '/todos', { name, time, priority, targetUserId: assignTargetId });
+    showToast('Görev atandı ✅ Achiever anında görecek!');
+    closeAssignModal();
+  } catch(e) {
+    showToast(e.message || 'Hata oluştu', 'error');
+  }
+}
+
+// ── COACH REQUESTS MODAL ──────────────────────────────
+async function loadCoachRequests() {
+  try {
+    const data = await apiCall('GET', '/friends/requests');
+    const reqs = data.requests || [];
+    const badge = document.getElementById('requestsBadge');
+    if (badge) badge.textContent = reqs.length > 0 ? reqs.length : '';
+    const list = document.getElementById('requestsList');
+    if (!list) return;
+    if (!reqs.length) {
+      list.innerHTML = '<div style="text-align:center;color:var(--text-muted);font-size:.85rem;padding:1rem;">Bekleyen istek yok</div>';
+      return;
+    }
+    list.innerHTML = reqs.map(r => `
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:.65rem;background:var(--surface);border-radius:8px;margin-bottom:.5rem;">
+        <div style="display:flex;align-items:center;gap:.6rem;">
+          <div class="ach-avatar">${r.avatar || '👤'}</div>
+          <div>
+            <div style="font-weight:600;font-family:var(--font);font-size:.88rem;">${r.name}</div>
+            <div style="font-size:.73rem;color:var(--text-muted);">Coaching isteği gönderdi</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:.4rem;">
+          <button class="btn btn-dark btn-xs" onclick="acceptRequest(${r.reqId})">✅ Kabul</button>
+          <button class="btn btn-outline btn-xs" onclick="rejectRequest(${r.reqId})">✕</button>
+        </div>
+      </div>`).join('');
+  } catch(e) {}
+}
+
+async function acceptRequest(reqId) {
+  try {
+    await apiCall('POST', '/friends/accept', { requestId: reqId });
+    showToast('İstek kabul edildi! ✅');
+    await loadCoachRequests();
+    await loadAchievers();
+  } catch(e) { showToast('Hata', 'error'); }
+}
+
+async function rejectRequest(reqId) {
+  try {
+    await apiCall('DELETE', `/friends/request/${reqId}`);
+    showToast('İstek reddedildi');
+    await loadCoachRequests();
+  } catch(e) { showToast('Hata', 'error'); }
+}
+
+function openRequestsModal() {
+  document.getElementById('requestsModal').classList.add('open');
+  loadCoachRequests();
+}
+function closeRequestsModal() { document.getElementById('requestsModal').classList.remove('open'); }
+function closeAchModal() { document.getElementById('achModal').classList.remove('open'); }
+function viewAchieverProgress(id) {
+  const a = achievers.find(x => x.id === id); if(!a) return;
+  const u = getUser();
+  const displayName = u ? ((u.firstName && u.lastName) ? u.firstName+' '+u.lastName : (u.name||'Coach')) : 'Coach';
+  const coachData = { id: u ? u.id : 10, name: displayName, avatar: u ? (u.avatar||'👨‍🏫') : '👨‍🏫', color: '#6366f1' };
   localStorage.setItem('wa_coach_profile', JSON.stringify(coachData));
   sessionStorage.setItem('wa_view_achiever', JSON.stringify(a));
-  window.location.href='progresses.html?achieverId='+id;
+  window.location.href = 'progresses.html?achieverId='+id;
 }
-function closeAchModal(){document.getElementById('achModal').classList.remove('open');}
 
 // ── Expertise edit ──
 function toggleExpEdit(){
@@ -538,8 +684,13 @@ window.addEventListener('storage', function(e){
 });
 
 initCoachProfile();
-renderTodos();renderAchievers();loadSavedBg();
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeTodoModal();closeAchModal();closeBgPicker();}});
+loadTodos();
+loadAchievers();
+loadCoachRequests();
+loadSavedBg();
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeTodoModal(); closeAssignModal(); closeRequestsModal(); closeBgPicker(); }
+});
 
 // ══════════════════════════════════════════
 // BACKGROUND PICKER

@@ -2,9 +2,9 @@ const mysql = require('mysql2/promise');
 
 async function run() {
     const pool = mysql.createPool({
-        host: '127.0.0.1',
+        host: 'localhost',
         user: 'root',
-        password: '1234',
+        password: 'Oyea2004!',
         database: 'weachieve_db'
     });
 
