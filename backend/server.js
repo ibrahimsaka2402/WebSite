@@ -30,7 +30,7 @@ const JWT_SECRET = 'super_secret_weachieve_key_123'; // Gerçek projelerde ortam
 const pool = mysql.createPool({
     host: 'localhost',
     user: 'root',
-    password: 'Oyea2004!',
+    password: '12341234Comp.',
     database: 'weachieve_db',
     waitForConnections: true,
     connectionLimit: 10,

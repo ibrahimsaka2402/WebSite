@@ -90,6 +90,107 @@ body.bg-active.bg-light .progress-tab>div{background:rgba(255,255,255,.62)!impor
 
 
 
+/* ── Daily To-Do date navigation (coach) ── */
+.day-nav{display:flex;align-items:center;gap:.3rem;background:var(--surface2);border-radius:8px;padding:.2rem .4rem;}
+.day-nav-btn{background:none;border:none;cursor:pointer;font-size:1rem;color:var(--text-muted);padding:0 .2rem;line-height:1;transition:color .15s;}
+.day-nav-btn:hover{color:var(--text);}
+.day-nav-label{font-family:var(--font);font-size:.75rem;font-weight:700;color:var(--text);white-space:nowrap;padding:0 .2rem;}
+
+/* ── Publish Availability ── */
+.publish-avail-btn{display:flex;align-items:center;justify-content:center;gap:.4rem;width:100%;margin-top:.85rem;padding:.55rem;background:linear-gradient(135deg,#ede9fe,#e0e7ff);border:1.5px solid #a78bfa;border-radius:9px;font-size:.8rem;font-weight:700;font-family:var(--font);cursor:pointer;color:#5b21b6;transition:all .2s;}
+.publish-avail-btn:hover{background:linear-gradient(135deg,#ddd6fe,#c7d2fe);border-color:#6366f1;}
+.publish-avail-btn.is-published{background:linear-gradient(135deg,#dcfce7,#d1fae5);border-color:var(--accent);color:var(--accent-dark);}
+.avail-status-pill{display:inline-flex;align-items:center;gap:.3rem;font-size:.68rem;font-weight:700;padding:.2rem .6rem;border-radius:99px;font-family:var(--font);margin-top:.5rem;}
+.avail-status-pill.published{background:#dcfce7;color:#166534;}
+.avail-status-pill.draft{background:#fef3c7;color:#92400e;}
+
+/* ── Availability modal ── */
+.avail-modal{width:520px;max-width:96vw;}
+.avail-modal h3{display:flex;align-items:center;justify-content:space-between;font-family:var(--font);font-size:1.05rem;font-weight:700;margin-bottom:1.1rem;}
+.avail-section-lbl{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);font-family:var(--font);margin:.85rem 0 .3rem;}
+.spec-tags{display:flex;flex-wrap:wrap;gap:.35rem;margin-bottom:.35rem;}
+.spec-tag{display:inline-flex;align-items:center;gap:.25rem;background:var(--surface2);border:1.5px solid var(--border);border-radius:99px;padding:.2rem .55rem;font-size:.73rem;font-weight:600;font-family:var(--font);cursor:pointer;color:var(--text-muted);transition:all .2s;}
+.spec-tag.selected{background:#ede9fe;border-color:#a78bfa;color:#5b21b6;}
+.tz-select{width:100%;padding:.6rem .85rem;border:1.5px solid var(--border);border-radius:8px;font-size:.85rem;font-family:var(--font-body);outline:none;}
+.tz-select:focus{border-color:#a78bfa;}
+.confirm-box{background:linear-gradient(135deg,#fef3c7,#fff7ed);border:1.5px solid #fcd34d;border-radius:12px;padding:1.1rem;text-align:center;}
+.confirm-box p{font-family:var(--font);font-size:.9rem;font-weight:600;margin-bottom:.85rem;}
+.confirm-btns{display:flex;gap:.65rem;justify-content:center;}
+
+/* ── Availability action buttons ── */
+.avail-action-btn{font-size:.68rem;font-weight:700;font-family:var(--font);border-radius:6px;padding:.25rem .6rem;cursor:pointer;border:1.5px solid;transition:all .2s;}
+.requests-btn{background:#ede9fe;border-color:#a78bfa;color:#5b21b6;}
+.requests-btn:hover{background:#ddd6fe;}
+.history-btn{background:var(--surface2);border-color:var(--border);color:var(--text-muted);}
+.history-btn:hover{border-color:var(--text);color:var(--text);}
+.unpub-btn{background:#fee2e2;border-color:#fca5a5;color:var(--red);}
+.unpub-btn:hover{background:#fecaca;}
+.req-count{background:#6366f1;color:#fff;border-radius:99px;padding:.05rem .4rem;font-size:.62rem;margin-left:.2rem;}
+/* Request list in modal */
+.req-item{border:1px solid var(--border);border-radius:10px;padding:.85rem;margin-bottom:.6rem;}
+.req-item:last-child{margin-bottom:0;}
+.req-item-header{display:flex;align-items:center;gap:.55rem;margin-bottom:.4rem;}
+.req-av{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#a78bfa,#60a5fa);display:flex;align-items:center;justify-content:center;font-size:.9rem;flex-shrink:0;overflow:hidden;}
+.req-av img{width:100%;height:100%;object-fit:cover;border-radius:50%;}
+.req-name{font-family:var(--font);font-size:.85rem;font-weight:700;}
+.req-date{font-size:.7rem;color:var(--text-muted);}
+.req-msg{font-size:.8rem;color:var(--text-muted);font-style:italic;margin-bottom:.55rem;line-height:1.5;}
+.req-actions{display:flex;gap:.4rem;}
+.req-accept{background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;border:none;border-radius:6px;padding:.3rem .75rem;font-size:.75rem;font-weight:700;font-family:var(--font);cursor:pointer;}
+.req-accept:disabled{opacity:.4;cursor:not-allowed;}
+.req-decline{background:var(--surface2);color:var(--text-muted);border:1.5px solid var(--border);border-radius:6px;padding:.3rem .75rem;font-size:.75rem;font-weight:700;font-family:var(--font);cursor:pointer;}
+.req-status-badge{font-size:.68rem;font-weight:700;padding:.15rem .5rem;border-radius:99px;font-family:var(--font);}
+.req-accepted{background:#dcfce7;color:#166534;}
+.req-declined{background:#fee2e2;color:#991b1b;}
+.req-pending{background:#fef3c7;color:#92400e;}
+/* History modal */
+.hist-item{border-bottom:1px solid #f3f4f6;padding:.65rem 0;}
+.hist-item:last-child{border-bottom:none;}
+.hist-period{font-family:var(--font);font-size:.82rem;font-weight:700;}
+.hist-specs{font-size:.72rem;color:var(--text-muted);margin-top:.15rem;}
+/* Date jump */
+.history-date-jump{display:flex;gap:.4rem;margin-bottom:.75rem;align-items:center;}
+.history-date-jump input{flex:1;font-size:.82rem;padding:.4rem .65rem;border-radius:7px;border:1.5px solid var(--border);outline:none;font-family:var(--font-body);}
+.history-date-jump input:focus{border-color:#a78bfa;}
+.history-date-jump button{padding:.38rem .75rem;font-size:.78rem;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:7px;cursor:pointer;font-family:var(--font);font-weight:600;}
+
+/* ══ NAV: always 100% white/* ── Availability action buttons ── */
+.avail-action-btn{font-size:.68rem;font-weight:700;font-family:var(--font);border-radius:6px;padding:.25rem .6rem;cursor:pointer;border:1.5px solid;transition:all .2s;}
+.requests-btn{background:#ede9fe;border-color:#a78bfa;color:#5b21b6;}
+.requests-btn:hover{background:#ddd6fe;}
+.history-btn{background:var(--surface2);border-color:var(--border);color:var(--text-muted);}
+.history-btn:hover{border-color:var(--text);color:var(--text);}
+.unpub-btn{background:#fee2e2;border-color:#fca5a5;color:var(--red);}
+.unpub-btn:hover{background:#fecaca;}
+.req-count{background:#6366f1;color:#fff;border-radius:99px;padding:.05rem .4rem;font-size:.62rem;margin-left:.2rem;}
+/* Request list in modal */
+.req-item{border:1px solid var(--border);border-radius:10px;padding:.85rem;margin-bottom:.6rem;}
+.req-item:last-child{margin-bottom:0;}
+.req-item-header{display:flex;align-items:center;gap:.55rem;margin-bottom:.4rem;}
+.req-av{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#a78bfa,#60a5fa);display:flex;align-items:center;justify-content:center;font-size:.9rem;flex-shrink:0;overflow:hidden;}
+.req-av img{width:100%;height:100%;object-fit:cover;border-radius:50%;}
+.req-name{font-family:var(--font);font-size:.85rem;font-weight:700;}
+.req-date{font-size:.7rem;color:var(--text-muted);}
+.req-msg{font-size:.8rem;color:var(--text-muted);font-style:italic;margin-bottom:.55rem;line-height:1.5;}
+.req-actions{display:flex;gap:.4rem;}
+.req-accept{background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;border:none;border-radius:6px;padding:.3rem .75rem;font-size:.75rem;font-weight:700;font-family:var(--font);cursor:pointer;}
+.req-accept:disabled{opacity:.4;cursor:not-allowed;}
+.req-decline{background:var(--surface2);color:var(--text-muted);border:1.5px solid var(--border);border-radius:6px;padding:.3rem .75rem;font-size:.75rem;font-weight:700;font-family:var(--font);cursor:pointer;}
+.req-status-badge{font-size:.68rem;font-weight:700;padding:.15rem .5rem;border-radius:99px;font-family:var(--font);}
+.req-accepted{background:#dcfce7;color:#166534;}
+.req-declined{background:#fee2e2;color:#991b1b;}
+.req-pending{background:#fef3c7;color:#92400e;}
+/* History modal */
+.hist-item{border-bottom:1px solid #f3f4f6;padding:.65rem 0;}
+.hist-item:last-child{border-bottom:none;}
+.hist-period{font-family:var(--font);font-size:.82rem;font-weight:700;}
+.hist-specs{font-size:.72rem;color:var(--text-muted);margin-top:.15rem;}
+/* Date jump */
+.history-date-jump{display:flex;gap:.4rem;margin-bottom:.75rem;align-items:center;}
+.history-date-jump input{flex:1;font-size:.82rem;padding:.4rem .65rem;border-radius:7px;border:1.5px solid var(--border);outline:none;font-family:var(--font-body);}
+.history-date-jump input:focus{border-color:#a78bfa;}
+.history-date-jump button{padding:.38rem .75rem;font-size:.78rem;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:7px;cursor:pointer;font-family:var(--font);font-weight:600;}
+
 /* ══ NAV: always 100% white, always dark text — no exceptions ══ */
 nav.nav,
 body.bg-active nav.nav,
@@ -218,12 +319,29 @@ body.bg-active.bg-dark nav.nav .nav-brand svg {
         <button class="btn btn-outline btn-xs" onclick="cancelCoachNote()" style="margin-left:.4rem;">Cancel</button>
       </div>
     </div>
+    <!-- Publish Availability -->
+    <div id="availStatusWrap" style="margin-top:.5rem;"></div>
+    <div style="display:flex;gap:.5rem;margin-top:.5rem;flex-wrap:wrap;">
+      <button class="publish-avail-btn" id="publishAvailBtn" onclick="openAvailModal()" style="flex:1;">
+        ⊕ Add Availability
+      </button>
+    </div>
   </div>
 
   <div class="main-content">
     <!-- TODO -->
     <div class="section-card">
-      <div class="sec-title">TO-DO List <button class="add-btn" onclick="openTodoModal()">＋ Add Task</button></div>
+      <div class="sec-title" style="flex-wrap:wrap;gap:.5rem;">
+        <div style="display:flex;align-items:center;gap:.6rem;">
+          <span style="font-family:var(--font);font-size:1rem;font-weight:700;">📋 Daily To-Do List</span>
+          <div class="day-nav">
+            <button class="day-nav-btn" onclick="coachChangeDay(-1)" title="Previous day">‹</button>
+            <span class="day-nav-label" id="coachTodoDateLabel"></span>
+            <button class="day-nav-btn" onclick="coachChangeDay(1)" title="Next day">›</button>
+          </div>
+        </div>
+        <button class="add-btn" onclick="openTodoModal()">＋ Add Task</button>
+      </div>
       <table class="todo-table">
         <thead><tr><th>Task</th><th>Time</th><th>Priority</th><th></th></tr></thead>
         <tbody id="todoBody"></tbody>
@@ -232,16 +350,9 @@ body.bg-active.bg-dark nav.nav .nav-brand svg {
 
     <!-- ACHIEVERS -->
     <div class="section-card">
-      <div class="sec-title">Your Achievers
-        <div style="display:flex;align-items:center;gap:.5rem;">
-          <button class="add-btn" style="position:relative;" onclick="openRequestsModal()">
-            🔔 Requests
-            <span id="requestsBadge" style="position:absolute;top:-6px;right:-6px;background:#ef4444;color:#fff;border-radius:50%;font-size:.65rem;font-weight:700;padding:1px 5px;min-width:16px;text-align:center;"></span>
-          </button>
-        </div>
-      </div>
+      <div class="sec-title">Your Achievers</div>
       <table class="achievers-table">
-        <thead><tr><th>Profile</th><th>Status</th><th>Points</th><th>Notes <small style="font-weight:400;">(Monthly)</small></th><th>Actions</th></tr></thead>
+        <thead><tr><th>Profile</th><th>Status</th><th>Points</th><th>Notes <small style="font-weight:400;">(Monthly)</small></th></tr></thead>
         <tbody id="achieversBody"></tbody>
       </table>
     </div>
@@ -268,43 +379,133 @@ body.bg-active.bg-dark nav.nav .nav-brand svg {
   </div>
 </div>
 
-<!-- ASSIGN TASK MODAL -->
-<div class="modal-overlay" id="assignModal" onclick="if(event.target===this)closeAssignModal()">
-  <div class="modal">
-    <h3 id="assignModalTitle">📋 Görev Ata</h3>
-    <div class="form-group"><label>Görev Adı *</label><input type="text" id="assign-name" placeholder="Görev adı..."></div>
-    <div class="form-group"><label>Saat</label><input type="time" id="assign-time"></div>
-    <div class="form-group"><label>Öncelik</label>
-      <select id="assign-priority">
-        <option value="high">Yüksek</option>
-        <option value="medium" selected>Orta</option>
-        <option value="low">Düşük</option>
-      </select>
-    </div>
-    <div class="modal-actions">
-      <button class="btn btn-outline btn-sm" onclick="closeAssignModal()">İptal</button>
-      <button class="btn btn-dark btn-sm" onclick="saveAssignTask()">Ata ✅</button>
-    </div>
-  </div>
-</div>
-
-<!-- COACH REQUESTS MODAL -->
-<div class="modal-overlay" id="requestsModal" onclick="if(event.target===this)closeRequestsModal()">
-  <div class="modal" style="width:500px;max-width:96vw;">
-    <h3>🔔 Coaching İstekleri</h3>
-    <div id="requestsList" style="max-height:360px;overflow-y:auto;"></div>
-    <div class="modal-actions">
-      <button class="btn btn-outline btn-sm" onclick="closeRequestsModal()">Kapat</button>
-    </div>
-  </div>
-</div>
-
 <!-- ACHIEVER PROFILE MODAL (view only progress) -->
 <div class="modal-overlay" id="achModal" onclick="if(event.target===this)closeAchModal()">
   <div class="modal" style="width:600px;">
     <h3 id="achModalName">Achiever Progress</h3>
     <div id="achModalContent"></div>
     <div class="modal-actions"><button class="btn btn-dark btn-sm" onclick="closeAchModal()">Close</button></div>
+  </div>
+</div>
+
+<!-- AVAILABILITY MODAL -->
+<div class="modal-overlay" id="availModal" onclick="if(event.target===this&&availStep!=='confirm')closeAvailModal()">
+  <div class="modal avail-modal" id="availModalInner">
+
+    <!-- Step 1: Fill details -->
+    <div id="availStep1">
+      <h3>📅 Publish Your Availability
+        <button onclick="closeAvailModal()" style="background:none;border:none;cursor:pointer;font-size:1rem;color:var(--text-muted);">✕</button>
+      </h3>
+
+      <!-- Timezone -->
+      <div class="avail-section-lbl">🌍 Your Timezone *</div>
+      <select class="tz-select" id="av-timezone">
+        <option value="">Select timezone...</option>
+        <option>GMT (London, UTC+0)</option>
+        <option>GMT+1 (Berlin, Paris, Rome)</option>
+        <option>GMT+2 (Istanbul, Athens, Cairo)</option>
+        <option>GMT+3 (Moscow, Riyadh)</option>
+        <option>GMT+4 (Dubai, Baku)</option>
+        <option>GMT+5 (Karachi, Tashkent)</option>
+        <option>GMT+5:30 (Mumbai, New Delhi)</option>
+        <option>GMT+6 (Dhaka, Almaty)</option>
+        <option>GMT+7 (Bangkok, Jakarta)</option>
+        <option>GMT+8 (Beijing, Singapore, Perth)</option>
+        <option>GMT+9 (Tokyo, Seoul)</option>
+        <option>GMT+10 (Sydney, Melbourne)</option>
+        <option>GMT+12 (Auckland, Fiji)</option>
+        <option>GMT-1 (Azores)</option>
+        <option>GMT-2 (South Georgia)</option>
+        <option>GMT-3 (Buenos Aires, São Paulo)</option>
+        <option>GMT-4 (New York DST, Santiago)</option>
+        <option>GMT-5 (New York, Toronto, Bogotá)</option>
+        <option>GMT-6 (Chicago, Mexico City)</option>
+        <option>GMT-7 (Denver, Phoenix)</option>
+        <option>GMT-8 (Los Angeles, Vancouver)</option>
+        <option>GMT-9 (Alaska)</option>
+        <option>GMT-10 (Honolulu)</option>
+      </select>
+
+      <!-- Speciality -->
+      <div class="avail-section-lbl">🎯 Speciality * <span style="font-size:.68rem;font-weight:400;color:var(--text-muted);">(select all that apply)</span></div>
+      <div class="spec-tags" id="specTagsWrap">
+        <div class="spec-tag" onclick="toggleSpec(this)">High School Exam Prep</div>
+        <div class="spec-tag" onclick="toggleSpec(this)">University Exam Prep</div>
+        <div class="spec-tag" onclick="toggleSpec(this)">Fitness & Gym</div>
+        <div class="spec-tag" onclick="toggleSpec(this)">Yoga</div>
+        <div class="spec-tag" onclick="toggleSpec(this)">Meditation</div>
+        <div class="spec-tag" onclick="toggleSpec(this)">Nutrition & Diet</div>
+        <div class="spec-tag" onclick="toggleSpec(this)">Career Coaching</div>
+        <div class="spec-tag" onclick="toggleSpec(this)">Language Learning</div>
+        <div class="spec-tag" onclick="toggleSpec(this)">Mindfulness</div>
+        <div class="spec-tag" onclick="toggleSpec(this)">Productivity</div>
+        <div class="spec-tag" onclick="toggleSpec(this)">Mathematics</div>
+        <div class="spec-tag" onclick="toggleSpec(this)">Science</div>
+        <div class="spec-tag" onclick="toggleSpec(this)">Startup & Business</div>
+        <div class="spec-tag" onclick="toggleSpec(this)">Mental Health Support</div>
+      </div>
+      <div style="display:flex;gap:.5rem;margin-top:.35rem;">
+        <input type="text" id="av-spec-custom" placeholder="Add custom speciality..." style="flex:1;font-size:.82rem;">
+        <button class="btn btn-outline btn-sm" onclick="addCustomSpec()">+ Add</button>
+      </div>
+
+      <!-- Availability dates -->
+      <div class="avail-section-lbl">📆 Availability Period *</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;">
+        <div class="form-group" style="margin-bottom:0;"><label>From</label><input type="date" id="av-from" onchange="document.getElementById('av-to').min=this.value"></div>
+        <div class="form-group" style="margin-bottom:0;"><label>To</label><input type="date" id="av-to"></div>
+      </div>
+
+      <!-- Actions -->
+      <div class="modal-actions" style="margin-top:1.25rem;">
+        <button class="btn btn-outline btn-sm" onclick="saveAvailDraft()">💾 Save Draft</button>
+        <button class="btn btn-sm" onclick="goToConfirm()" style="background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:none;font-family:var(--font);font-weight:600;cursor:pointer;padding:.5rem 1.25rem;border-radius:8px;">Publish →</button>
+      </div>
+    </div>
+
+    <!-- Step 2: Confirm publish -->
+    <div id="availStep2" style="display:none;">
+      <h3>📅 Confirm Publication
+        <button onclick="backToEdit()" style="background:none;border:none;cursor:pointer;font-size:.8rem;color:var(--text-muted);font-family:var(--font);">← Edit</button>
+      </h3>
+      <div class="confirm-box">
+        <p>Are you sure you want to publish your availability to the WeAchieve community?</p>
+        <div id="confirmSummary" style="font-size:.8rem;color:var(--text-muted);font-family:var(--font);margin-bottom:.9rem;line-height:1.7;text-align:left;background:#fff;border-radius:8px;padding:.65rem .85rem;border:1px solid var(--border);"></div>
+        <div class="confirm-btns">
+          <button class="btn btn-green btn-sm" onclick="confirmPublish()">✅ Yes, Publish!</button>
+          <button class="btn btn-outline btn-sm" onclick="backToEdit()">No, Go Back</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- REQUESTS MODAL -->
+<div class="modal-overlay" id="requestsModal" onclick="if(event.target===this)closeRequestsModal()">
+  <div class="modal" style="width:520px;">
+    <h3 style="display:flex;align-items:center;justify-content:space-between;">
+      📬 Applicant Requests
+      <button onclick="closeRequestsModal()" style="background:none;border:none;cursor:pointer;font-size:1rem;color:var(--text-muted);">✕</button>
+    </h3>
+    <div id="reqCapInfo" style="font-size:.78rem;color:var(--text-muted);font-family:var(--font);margin-bottom:.85rem;padding:.5rem .75rem;background:var(--surface);border-radius:8px;"></div>
+    <div id="reqList"></div>
+  </div>
+</div>
+
+<!-- HISTORY MODAL -->
+<div class="modal-overlay" id="historyModal" onclick="if(event.target===this)closeHistoryModal()">
+  <div class="modal" style="width:480px;">
+    <h3 style="display:flex;align-items:center;justify-content:space-between;">
+      📋 Availability History
+      <button onclick="closeHistoryModal()" style="background:none;border:none;cursor:pointer;font-size:1rem;color:var(--text-muted);">✕</button>
+    </h3>
+    <div class="history-date-jump">
+      <input type="date" id="histDateJump" placeholder="Jump to date...">
+      <button onclick="jumpToDate()">Go</button>
+    </div>
+    <div id="histList"></div>
   </div>
 </div>
 
@@ -321,45 +522,77 @@ body.bg-active.bg-dark nav.nav .nav-brand svg {
   }
 })();
 
-let tasks = [];
-let achievers = [];
-let editingTaskId = null;
-let assignTargetId = null;
-const MONTHS_LIST = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+// ── Coach daily todo: per-day localStorage ──
+let coachViewDate = new Date(); coachViewDate.setHours(0,0,0,0);
+function coachDateKey(d){ return 'wa_coach_todos_'+d.getFullYear()+'_'+(d.getMonth()+1)+'_'+d.getDate(); }
+function loadCoachTodos(d){ try{ return JSON.parse(localStorage.getItem(coachDateKey(d))||'null'); }catch{ return null; } }
+function saveCoachTodos(){ 
+  const today=new Date(); today.setHours(0,0,0,0);
+  if(coachViewDate.getTime()===today.getTime()) localStorage.setItem(coachDateKey(coachViewDate),JSON.stringify(tasks));
+}
+const DEFAULT_COACH_TODOS=[
+  {id:1,name:"Helena's monthly progress check",time:'20:00',priority:'high',done:false},
+  {id:2,name:"New 2 Achievers' profile determination",time:'08:00',priority:'medium',done:false},
+  {id:3,name:"Alice's weekly check",time:'11:00',priority:'high',done:false},
+];
+let tasks = loadCoachTodos(coachViewDate) || JSON.parse(JSON.stringify(DEFAULT_COACH_TODOS));
 
-function getCurrentMonth() {
-  const d = new Date();
-  return MONTHS_LIST[d.getMonth()] + ' ' + d.getFullYear();
+function coachChangeDay(delta){
+  coachViewDate = new Date(coachViewDate.getTime() + delta*86400000);
+  const saved = loadCoachTodos(coachViewDate);
+  tasks = saved || [];
+  nextId = Math.max(nextId, ...tasks.map(t=>t.id||0), 20)+1;
+  renderTodos(); updateCoachDateLabel();
+}
+function updateCoachDateLabel(){
+  const today=new Date(); today.setHours(0,0,0,0);
+  const diff=Math.round((coachViewDate-today)/86400000);
+  const d=coachViewDate;
+  const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const label=d.getDate()+' '+months[d.getMonth()]+' '+d.getFullYear();
+  const suffix=diff===0?' (Today)':diff===-1?' (Yesterday)':diff===1?' (Tomorrow)':'';
+  const el=document.getElementById('coachTodoDateLabel');
+  if(el) el.textContent=label+suffix;
+}
+// Day reset check
+(function checkCoachDayReset(){
+  const today=new Date(); today.setHours(0,0,0,0);
+  const last=localStorage.getItem('wa_coach_last_date');
+  const todayStr=today.toDateString();
+  if(last&&last!==todayStr){ coachViewDate=today; tasks=[]; saveCoachTodos(); }
+  localStorage.setItem('wa_coach_last_date',todayStr);
+})();
+let achievers=[
+  {id:1,name:'Helena',avatar:'👩',online:true,pts:15860,
+   notes:{'April 2026':'High motivation, lack discipline, daily check!','March 2026':'Good progress on reading habit.'}},
+  {id:2,name:'Erena',avatar:'👧',online:false,pts:2850,
+   notes:{'April 2026':'Preparing for uni entry exam. Habit for healthy life!'}},
+  {id:3,name:'Micheal',avatar:'👨',online:false,pts:25000,
+   notes:{'April 2026':'Last year uni student, check if everything goes well for grad project!','March 2026':'Grad project milestone reached.'}},
+];
+let editingTaskId=null;
+let nextId=20;
+const MONTHS_LIST=['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+function getCurrentMonth(){
+  const d=new Date();
+  return MONTHS_LIST[d.getMonth()]+' '+d.getFullYear();
 }
 
-// ── TODOS (Real API) ──────────────────────────────────
-async function loadTodos() {
-  try {
-    const data = await apiCall('GET', '/todos');
-    tasks = (data.todos || []).map(t => ({
-      id: t.id,
-      name: t.name,
-      time: t.time,
-      priority: t.priority || 'medium',
-      done: !!t.done
-    }));
-  } catch(e) { tasks = []; }
-  renderTodos();
-}
-
-function renderTodos() {
-  const tb = document.getElementById('todoBody');
-  if (!tasks.length) {
-    tb.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:1rem;font-size:.85rem;">Henüz görev yok</td></tr>';
+function renderTodos(){
+  updateCoachDateLabel();
+  const tb=document.getElementById('todoBody');
+  if(!tasks.length){
+    tb.innerHTML='<tr><td colspan="4" style="text-align:center;padding:.75rem;font-size:.82rem;color:var(--text-light);font-style:italic;">No tasks for this day.</td></tr>';
     return;
   }
-  tb.innerHTML = tasks.map(t => `
-    <tr class="${t.done ? 'done' : ''}">
+  tb.innerHTML=tasks.map(t=>`
+    <tr class="${t.done?'done':''}">
       <td><label style="display:flex;align-items:center;gap:.5rem;cursor:pointer;">
-        <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask(${t.id})" style="accent-color:var(--accent);width:14px;height:14px;">
+        <input type="checkbox" ${t.done?'checked':''} onchange="toggleTask(${t.id})" style="accent-color:var(--accent);width:14px;height:14px;">
         <span class="task-name">${t.name}</span>
       </label></td>
-      <td style="color:var(--text-muted);font-size:.78rem;">${t.time || '—'}</td>
+      <td style="color:var(--text-muted);font-size:.78rem;">${t.time||'—'}</td>
       <td><span class="badge badge-${t.priority}">${t.priority[0].toUpperCase()+t.priority.slice(1)}</span></td>
       <td><div style="display:flex;gap:.15rem;">
         <button class="action-btn" onclick="editTask(${t.id})">✏️</button>
@@ -367,220 +600,116 @@ function renderTodos() {
       </div></td>
     </tr>`).join('');
 }
-
-async function toggleTask(id) {
-  const t = tasks.find(x => x.id === id);
-  if (!t) return;
-  t.done = !t.done;
-  renderTodos();
-  try { await apiCall('PATCH', `/todos/${id}`, { done: t.done }); } catch(e) {}
-}
-
-async function deleteTask(id) {
-  tasks = tasks.filter(x => x.id !== id);
-  renderTodos();
-  try { await apiCall('DELETE', `/todos/${id}`); } catch(e) {}
-}
-
-function editTask(id) {
-  editingTaskId = id;
-  const t = tasks.find(x => x.id === id);
-  if (!t) return;
-  document.getElementById('todoModalTitle').textContent = 'Edit Task';
-  document.getElementById('tm-name').value = t.name;
-  document.getElementById('tm-time').value = t.time || '';
-  document.getElementById('tm-priority').value = t.priority;
+function toggleTask(id){const t=tasks.find(x=>x.id===id);if(t)t.done=!t.done;saveCoachTodos();renderTodos();}
+function deleteTask(id){tasks=tasks.filter(x=>x.id!==id);saveCoachTodos();renderTodos();}
+function editTask(id){
+  editingTaskId=id;
+  const t=tasks.find(x=>x.id===id);
+  if(!t)return;
+  document.getElementById('todoModalTitle').textContent='Edit Task';
+  document.getElementById('tm-name').value=t.name;
+  document.getElementById('tm-time').value=t.time||'';
+  document.getElementById('tm-priority').value=t.priority;
   document.getElementById('todoModal').classList.add('open');
 }
-
-function openTodoModal() {
-  editingTaskId = null;
-  document.getElementById('todoModalTitle').textContent = 'Add Task';
-  document.getElementById('tm-name').value = '';
-  document.getElementById('tm-time').value = '';
-  document.getElementById('tm-priority').value = 'low';
+function openTodoModal(){
+  editingTaskId=null;
+  document.getElementById('todoModalTitle').textContent='Add Task';
+  document.getElementById('tm-name').value='';
+  document.getElementById('tm-time').value='';
+  document.getElementById('tm-priority').value='low';
   document.getElementById('todoModal').classList.add('open');
-  setTimeout(() => document.getElementById('tm-name').focus(), 80);
+  setTimeout(()=>document.getElementById('tm-name').focus(),80);
 }
-
-function closeTodoModal() { document.getElementById('todoModal').classList.remove('open'); }
-
-async function saveTodo() {
-  const name = document.getElementById('tm-name').value.trim();
-  if (!name) { showToast('Görev adı gerekli', 'error'); return; }
-  const time = document.getElementById('tm-time').value;
-  const priority = document.getElementById('tm-priority').value;
-  try {
-    if (editingTaskId) {
-      await apiCall('PUT', `/todos/${editingTaskId}`, { name, time, priority });
-      const t = tasks.find(x => x.id === editingTaskId);
-      if (t) { t.name = name; t.time = time; t.priority = priority; }
-    } else {
-      const d = await apiCall('POST', '/todos', { name, time, priority });
-      tasks.unshift({ id: d.id, name: d.name, time: d.time, priority: d.priority, done: false });
-    }
-  } catch(e) { showToast('Kaydedilemedi', 'error'); return; }
-  renderTodos();
-  closeTodoModal();
-}
-
-// ── ACHIEVERS (Real API) ──────────────────────────────
-async function loadAchievers() {
-  try {
-    const data = await apiCall('GET', '/friends');
-    achievers = (data.friends || []).filter(f => f.role === 'achiever' || !f.role || true).map(f => ({
-      id: f.id,
-      name: f.name,
-      avatar: f.avatar || '👤',
-      online: f.online || false,
-      pts: f.pts || 0,
-      notes: {}
-    }));
-  } catch(e) { achievers = []; }
-  renderAchievers();
-}
-
-function renderAchievers() {
-  const tb = document.getElementById('achieversBody');
-  if (!achievers.length) {
-    tb.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:1.5rem;font-size:.85rem;">Henüz achiever yok. Birisi size coaching isteği gönderdiğinde burada görünür.</td></tr>';
-    return;
+function closeTodoModal(){document.getElementById('todoModal').classList.remove('open');}
+function saveTodo(){
+  const name=document.getElementById('tm-name').value.trim();
+  if(!name){showToast('Task name required','error');return;}
+  const time=document.getElementById('tm-time').value;
+  const priority=document.getElementById('tm-priority').value;
+  if(editingTaskId){
+    const t=tasks.find(x=>x.id===editingTaskId);
+    if(t){t.name=name;t.time=time;t.priority=priority;}
+    // FETCH WIRING:
+    // try { await apiCall('PUT', `/todos/${editingTaskId}`, {name, time, priority}); } catch(e){}
+  } else {
+    tasks.push({id:nextId++,name,time,priority,done:false});
+    // FETCH WIRING:
+    // try { const d = await apiCall('POST', '/todos', {name, time, priority}); tasks[tasks.length-1].id = d.id; } catch(e){}
   }
-  const sorted = [...achievers].sort((a,b) => (b.online?1:0)-(a.online?1:0));
-  tb.innerHTML = sorted.map(a => {
-    const curMonth = getCurrentMonth();
-    const curNote = a.notes[curMonth] || '';
+  saveCoachTodos();renderTodos();closeTodoModal();
+}
+
+function renderAchievers(){
+  // FETCH WIRING:
+  // async function loadAchievers() {
+  //   try { const data = await apiCall('GET', '/coach/achievers'); achievers = data.achievers; renderAchievers(); } catch(e){}
+  // }
+  const sorted=[...achievers].sort((a,b)=>(b.online?1:0)-(a.online?1:0));
+  document.getElementById('achieversBody').innerHTML=sorted.map(a=>{
+    const curMonth=getCurrentMonth();
+    const curNote=a.notes[curMonth]||'';
+    const pastMonths=Object.keys(a.notes).filter(m=>m!==curMonth);
     return `<tr>
       <td><div style="display:flex;align-items:center;gap:.6rem;">
         <div class="ach-avatar">${a.avatar}</div>
-        <span class="ach-name-link">${a.name}</span>
+        <span class="ach-name-link" onclick="viewAchieverProgress(${a.id})">${a.name}</span>
       </div></td>
-      <td><span class="dot ${a.online ? 'dot-green' : 'dot-red'}"></span></td>
-      <td style="font-family:var(--font);font-size:.85rem;font-weight:600;">${(a.pts||0).toLocaleString()} pts</td>
-      <td>
-        <div style="font-size:.75rem;font-weight:700;color:var(--text-muted);font-family:var(--font);margin-bottom:.2rem;">${curMonth}</div>
-        <div class="note-cell" id="noteText_${a.id}">${curNote || '<em>Henüz not yok</em>'}</div>
-        <div style="display:none;margin-top:.35rem;" id="noteEditRow_${a.id}">
-          <textarea id="noteTA_${a.id}" style="width:100%;font-size:.78rem;min-height:50px;border-radius:6px;border:1.5px solid var(--border);padding:.4rem;">${curNote}</textarea>
-          <div style="display:flex;gap:.35rem;margin-top:.3rem;">
-            <button class="btn btn-dark btn-xs" onclick="saveAchNote(${a.id})">Save</button>
-            <button class="btn btn-outline btn-xs" onclick="cancelAchNote(${a.id})">Cancel</button>
+      <td><span class="dot ${a.online?'dot-green':'dot-red'}"></span></td>
+      <td style="font-family:var(--font);font-size:.85rem;font-weight:600;">${a.pts.toLocaleString()} pts</td>
+      <td style="min-width:220px;">
+        <div style="display:flex;align-items:flex-start;gap:.3rem;">
+          <div style="flex:1;">
+            <div style="font-size:.75rem;font-weight:700;color:var(--text-muted);font-family:var(--font);margin-bottom:.2rem;">${curMonth}</div>
+            <div class="note-cell" id="noteText_${a.id}">${curNote||'<em>No note yet</em>'}</div>
+            <div style="display:none;margin-top:.35rem;" id="noteEditRow_${a.id}">
+              <textarea id="noteTA_${a.id}" style="width:100%;font-size:.78rem;min-height:50px;border-radius:6px;border:1.5px solid var(--border);padding:.4rem;font-family:var(--font-body);">${curNote}</textarea>
+              <div style="display:flex;gap:.35rem;margin-top:.3rem;">
+                <button class="btn btn-dark btn-xs" onclick="saveAchNote(${a.id})">Save</button>
+                <button class="btn btn-outline btn-xs" onclick="cancelAchNote(${a.id})">Cancel</button>
+              </div>
+            </div>
           </div>
+          <button class="action-btn" onclick="editAchNote(${a.id})" title="Edit note">✏️</button>
+          ${pastMonths.length?`<button class="note-history-btn" id="histBtn_${a.id}" onclick="toggleHistory(${a.id})" title="Past notes">▼</button>`:''}
         </div>
-      </td>
-      <td>
-        <button class="action-btn" onclick="editAchNote(${a.id})" title="Note ekle">✏️</button>
-        <button class="btn btn-dark btn-xs" style="margin-top:.3rem;" onclick="openAssignModal(${a.id}, '${a.name}')">📋 Görev Ata</button>
+        ${pastMonths.length?`<div class="note-history-panel" id="histPanel_${a.id}">
+          ${pastMonths.map(m=>`<div class="note-month">${m}</div><div style="font-size:.75rem;color:var(--text-muted);">${a.notes[m]}</div>`).join('<hr style="margin:.4rem 0;border:none;border-top:1px solid var(--border);">')}
+        </div>`:''}
       </td>
     </tr>`;
   }).join('');
 }
-
-function editAchNote(id) {
-  document.getElementById('noteText_'+id).style.display = 'none';
-  document.getElementById('noteEditRow_'+id).style.display = 'block';
+function editAchNote(id){
+  document.getElementById('noteText_'+id).style.display='none';
+  document.getElementById('noteEditRow_'+id).style.display='block';
+  document.getElementById('noteTA_'+id).focus();
 }
-function cancelAchNote(id) {
-  document.getElementById('noteText_'+id).style.display = 'block';
-  document.getElementById('noteEditRow_'+id).style.display = 'none';
+function cancelAchNote(id){
+  document.getElementById('noteText_'+id).style.display='block';
+  document.getElementById('noteEditRow_'+id).style.display='none';
 }
-function saveAchNote(id) {
-  const val = document.getElementById('noteTA_'+id).value.trim();
-  const a = achievers.find(x => x.id === id);
-  if (a) a.notes[getCurrentMonth()] = val;
+function saveAchNote(id){
+  const val=document.getElementById('noteTA_'+id).value.trim();
+  const a=achievers.find(x=>x.id===id);
+  if(a){a.notes[getCurrentMonth()]=val;} // TODO: POST /api/coach/achiever-note
   cancelAchNote(id);
-  renderAchievers();
-  showToast('Not kaydedildi ✅');
+  renderAchievers();showToast('Note saved ✅');
 }
-
-// ── ASSIGN TASK MODAL ─────────────────────────────────
-function openAssignModal(achieverId, achieverName) {
-  assignTargetId = achieverId;
-  document.getElementById('assignModalTitle').textContent = `📋 ${achieverName} için Görev Ata`;
-  document.getElementById('assign-name').value = '';
-  document.getElementById('assign-time').value = '';
-  document.getElementById('assign-priority').value = 'medium';
-  document.getElementById('assignModal').classList.add('open');
-  setTimeout(() => document.getElementById('assign-name').focus(), 80);
+function toggleHistory(id){
+  const panel=document.getElementById('histPanel_'+id);
+  const btn=document.getElementById('histBtn_'+id);
+  if(panel){panel.classList.toggle('show');btn&&btn.classList.toggle('open');}
 }
-function closeAssignModal() { document.getElementById('assignModal').classList.remove('open'); }
-
-async function saveAssignTask() {
-  const name = document.getElementById('assign-name').value.trim();
-  if (!name) { showToast('Görev adı gerekli', 'error'); return; }
-  const time = document.getElementById('assign-time').value;
-  const priority = document.getElementById('assign-priority').value;
-  try {
-    await apiCall('POST', '/todos', { name, time, priority, targetUserId: assignTargetId });
-    showToast('Görev atandı ✅ Achiever anında görecek!');
-    closeAssignModal();
-  } catch(e) {
-    showToast(e.message || 'Hata oluştu', 'error');
-  }
-}
-
-// ── COACH REQUESTS MODAL ──────────────────────────────
-async function loadCoachRequests() {
-  try {
-    const data = await apiCall('GET', '/friends/requests');
-    const reqs = data.requests || [];
-    const badge = document.getElementById('requestsBadge');
-    if (badge) badge.textContent = reqs.length > 0 ? reqs.length : '';
-    const list = document.getElementById('requestsList');
-    if (!list) return;
-    if (!reqs.length) {
-      list.innerHTML = '<div style="text-align:center;color:var(--text-muted);font-size:.85rem;padding:1rem;">Bekleyen istek yok</div>';
-      return;
-    }
-    list.innerHTML = reqs.map(r => `
-      <div style="display:flex;align-items:center;justify-content:space-between;padding:.65rem;background:var(--surface);border-radius:8px;margin-bottom:.5rem;">
-        <div style="display:flex;align-items:center;gap:.6rem;">
-          <div class="ach-avatar">${r.avatar || '👤'}</div>
-          <div>
-            <div style="font-weight:600;font-family:var(--font);font-size:.88rem;">${r.name}</div>
-            <div style="font-size:.73rem;color:var(--text-muted);">Coaching isteği gönderdi</div>
-          </div>
-        </div>
-        <div style="display:flex;gap:.4rem;">
-          <button class="btn btn-dark btn-xs" onclick="acceptRequest(${r.reqId})">✅ Kabul</button>
-          <button class="btn btn-outline btn-xs" onclick="rejectRequest(${r.reqId})">✕</button>
-        </div>
-      </div>`).join('');
-  } catch(e) {}
-}
-
-async function acceptRequest(reqId) {
-  try {
-    await apiCall('POST', '/friends/accept', { requestId: reqId });
-    showToast('İstek kabul edildi! ✅');
-    await loadCoachRequests();
-    await loadAchievers();
-  } catch(e) { showToast('Hata', 'error'); }
-}
-
-async function rejectRequest(reqId) {
-  try {
-    await apiCall('DELETE', `/friends/request/${reqId}`);
-    showToast('İstek reddedildi');
-    await loadCoachRequests();
-  } catch(e) { showToast('Hata', 'error'); }
-}
-
-function openRequestsModal() {
-  document.getElementById('requestsModal').classList.add('open');
-  loadCoachRequests();
-}
-function closeRequestsModal() { document.getElementById('requestsModal').classList.remove('open'); }
-function closeAchModal() { document.getElementById('achModal').classList.remove('open'); }
-function viewAchieverProgress(id) {
-  const a = achievers.find(x => x.id === id); if(!a) return;
-  const u = getUser();
-  const displayName = u ? ((u.firstName && u.lastName) ? u.firstName+' '+u.lastName : (u.name||'Coach')) : 'Coach';
-  const coachData = { id: u ? u.id : 10, name: displayName, avatar: u ? (u.avatar||'👨‍🏫') : '👨‍🏫', color: '#6366f1' };
+function viewAchieverProgress(id){
+  const a=achievers.find(x=>x.id===id);if(!a)return;
+  // Save coach profile so progresses.html knows who is viewing
+  const coachData={id:10,name:document.getElementById('coachName')?.textContent||'Jack',avatar:'👨‍🏫',color:'#6366f1'};
   localStorage.setItem('wa_coach_profile', JSON.stringify(coachData));
   sessionStorage.setItem('wa_view_achiever', JSON.stringify(a));
-  window.location.href = 'progresses.html?achieverId='+id;
+  window.location.href='progresses.html?achieverId='+id;
 }
+function closeAchModal(){document.getElementById('achModal').classList.remove('open');}
 
 // ── Expertise edit ──
 function toggleExpEdit(){
@@ -684,12 +813,374 @@ window.addEventListener('storage', function(e){
 });
 
 initCoachProfile();
-loadTodos();
-loadAchievers();
-loadCoachRequests();
-loadSavedBg();
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { closeTodoModal(); closeAssignModal(); closeRequestsModal(); closeBgPicker(); }
+renderTodos();updateCoachDateLabel();renderAchievers();loadSavedBg();
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeTodoModal();closeAchModal();closeBgPicker();closeAvailModal();closeRequestsModal();closeHistoryModal();}});
+
+// ══════════════════════════════════════════
+// PUBLISH AVAILABILITY
+// ══════════════════════════════════════════
+let availStep = 'edit'; // 'edit' | 'confirm'
+const AVAIL_KEY = 'wa_coach_availability';
+
+function loadAvailDraft(){
+  const saved = JSON.parse(localStorage.getItem(AVAIL_KEY+'_draft')||'null');
+  if(saved){
+    if(saved.timezone) document.getElementById('av-timezone').value=saved.timezone;
+    if(saved.from) document.getElementById('av-from').value=saved.from;
+    if(saved.to) document.getElementById('av-to').value=saved.to;
+    if(saved.specialities){
+      document.querySelectorAll('#specTagsWrap .spec-tag').forEach(t=>{
+        if(saved.specialities.includes(t.textContent.trim())) t.classList.add('selected');
+      });
+    }
+  }
+}
+
+function openAvailModal(editMode=false){
+  availStep='edit';
+  document.getElementById('availStep1').style.display='block';
+  document.getElementById('availStep2').style.display='none';
+  // Update modal title for edit vs add
+  const titleEl=document.querySelector('#availStep1 h3');
+  if(titleEl) titleEl.childNodes[0].textContent=editMode?'✏️ Edit Your Availability ':' 📅 Add Availability ';
+  document.getElementById('availModal').classList.add('open');
+  const todayStr = new Date().toISOString().split('T')[0];
+  document.getElementById('av-from').min = todayStr;
+  document.getElementById('av-to').min = todayStr;
+  document.getElementById('av-from').oninput = function(){
+    const fromVal = this.value;
+    document.getElementById('av-to').min = fromVal || todayStr;
+    if(document.getElementById('av-to').value && document.getElementById('av-to').value < fromVal){
+      document.getElementById('av-to').value = '';
+    }
+  };
+  if(editMode){
+    // Prefill from current published data
+    const pub=JSON.parse(localStorage.getItem(AVAIL_KEY)||'null');
+    if(pub){
+      document.getElementById('av-timezone').value=pub.timezone||';';
+      document.getElementById('av-from').value=pub.from||';';
+      document.getElementById('av-to').value=pub.to||';';
+      document.querySelectorAll('#specTagsWrap .spec-tag').forEach(t=>{
+        t.classList.toggle('selected',(pub.specialities||[]).includes(t.textContent.trim()));
+      });
+    }
+  } else {
+    loadAvailDraft();
+  }
+  setTimeout(()=>document.getElementById('av-timezone').focus(),80);
+}
+function closeAvailModal(){document.getElementById('availModal').classList.remove('open');}
+
+function toggleSpec(el){el.classList.toggle('selected');}
+function addCustomSpec(){
+  const input=document.getElementById('av-spec-custom');
+  const val=input.value.trim(); if(!val)return;
+  const tag=document.createElement('div');
+  tag.className='spec-tag selected';
+  tag.onclick=function(){toggleSpec(this);};
+  tag.textContent=val;
+  document.getElementById('specTagsWrap').appendChild(tag);
+  input.value='';
+}
+
+function getSelectedSpecs(){
+  return [...document.querySelectorAll('#specTagsWrap .spec-tag.selected')].map(t=>t.textContent.trim());
+}
+
+function getAvailData(){
+  return {
+    timezone: document.getElementById('av-timezone').value,
+    from: document.getElementById('av-from').value,
+    to: document.getElementById('av-to').value,
+    specialities: getSelectedSpecs(),
+  };
+}
+
+function validateAvail(){
+  const d=getAvailData();
+  const today=new Date(); today.setHours(0,0,0,0);
+  if(!d.timezone){showToast('Please select your timezone.','error');return false;}
+  if(!d.specialities.length){showToast('Please select at least one speciality.','error');return false;}
+  if(!d.from){showToast('Please enter a start date.','error');return false;}
+  if(!d.to){showToast('Please enter an end date.','error');return false;}
+  const fromDate=new Date(d.from); const toDate=new Date(d.to);
+  if(fromDate<today){showToast('Start date cannot be in the past. Please enter a valid date.','error');return false;}
+  if(toDate<fromDate){showToast('End date must be after the start date. Please enter a logical date.','error');return false;}
+  const diffDays=Math.round((toDate-fromDate)/(1000*60*60*24));
+  if(diffDays<1){showToast('Availability period must be at least 1 day.','error');return false;}
+  return true;
+}
+
+function saveAvailDraft(){
+  if(!document.getElementById('av-timezone').value){showToast('Please select a timezone before saving.','error');return;}
+  const d=getAvailData();
+  localStorage.setItem(AVAIL_KEY+'_draft',JSON.stringify(d));
+  showToast('💾 Draft saved! Click "Add Availability" → "Publish" when ready.');
+  closeAvailModal();
+  renderAvailStatus();
+}
+
+function goToConfirm(){
+  if(!validateAvail())return;
+  const d=getAvailData();
+  const fmt=dt=>new Date(dt).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+  document.getElementById('confirmSummary').innerHTML=
+    `<b>🌍 Timezone:</b> ${d.timezone}<br>
+     <b>🎯 Specialities:</b> ${d.specialities.join(', ')||'—'}<br>
+     <b>📆 Available:</b> ${fmt(d.from)} → ${fmt(d.to)}`;
+  availStep='confirm';
+  document.getElementById('availStep1').style.display='none';
+  document.getElementById('availStep2').style.display='block';
+}
+
+function backToEdit(){
+  availStep='edit';
+  document.getElementById('availStep1').style.display='block';
+  document.getElementById('availStep2').style.display='none';
+}
+
+function confirmPublish(){
+  const d=getAvailData();
+  const u=getUser(); if(!u){ showToast('Please log in first','error'); return; }
+  const coachKey = String(u.id || u.email || u.name || 'coach_1');
+  const coachName = (u.firstName&&u.lastName) ? u.firstName+' '+u.lastName : (u.firstName||u.name||'Coach');
+  const pub={
+    ...d,
+    coachId: coachKey,
+    coachName: coachName,
+    coachAvatar: u.avatar || '👨‍🏫',
+    publishedAt: Date.now(),
+    isPublished: true,
+    requests: [] // will hold applicant requests
+  };
+  const storageKey = AVAIL_KEY+'_'+coachKey;
+  localStorage.setItem(storageKey, JSON.stringify(pub));
+  localStorage.setItem(AVAIL_KEY, JSON.stringify(pub));
+  localStorage.setItem(AVAIL_KEY+'_draft', JSON.stringify(d));
+  localStorage.setItem('wa_coaches_updated', Date.now()+'');
+  fetch(API+'/coach/availability',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+getToken()},body:JSON.stringify(pub)}).catch(()=>{});
+  closeAvailModal();
+  showToast('🎉 Your availability is now live on the Community page!');
+  renderAvailStatus();
+}
+
+function renderAvailStatus(){
+  const pub=JSON.parse(localStorage.getItem(AVAIL_KEY)||'null');
+  const draft=JSON.parse(localStorage.getItem(AVAIL_KEY+'_draft')||'null');
+  const wrap=document.getElementById('availStatusWrap');
+  if(!wrap)return;
+  if(pub?.isPublished){
+    const fmt=dt=>new Date(dt).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+    const reqs=(pub.requests||[]);
+    const accepted=reqs.filter(r=>r.status==='accepted').length;
+    wrap.innerHTML=`
+      <div style="display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;margin-bottom:.3rem;">
+        <div class="avail-status-pill published" style="flex:1;">✅ Published · ${fmt(pub.from)} – ${fmt(pub.to)}</div>
+        <button class="avail-action-btn history-btn" onclick="openAvailModal(true)" style="padding:.2rem .55rem;font-size:.68rem;" title="Edit availability">✏️ Edit</button>
+      </div>
+      <div style="font-size:.68rem;color:var(--text-muted);margin-bottom:.4rem;font-family:var(--font);">${pub.specialities?.slice(0,2).join(', ')}${pub.specialities?.length>2?' +'+(pub.specialities.length-2)+' more':''}</div>
+      <!-- Date jump to past availability -->
+      <div style="display:flex;gap:.3rem;margin-bottom:.4rem;align-items:center;">
+        <input type="date" id="availDateJump" placeholder="Jump to date" style="flex:1;font-size:.72rem;padding:.28rem .5rem;border:1.5px solid var(--border);border-radius:6px;outline:none;font-family:var(--font-body);" title="Jump to a specific date to see availability">
+        <button onclick="jumpToAvailDate()" style="padding:.28rem .55rem;font-size:.7rem;background:#6366f1;color:#fff;border:none;border-radius:6px;cursor:pointer;font-family:var(--font);font-weight:600;">Go</button>
+      </div>
+      <div id="availDateResult" style="font-size:.72rem;color:var(--text-muted);font-family:var(--font);margin-bottom:.4rem;min-height:.9rem;"></div>
+      <div style="display:flex;gap:.4rem;flex-wrap:wrap;">
+        <button class="avail-action-btn requests-btn" onclick="openRequestsModal()">
+          📬 Requests <span class="req-count">${reqs.length}</span>
+        </button>
+        <button class="avail-action-btn unpub-btn" onclick="unpublishAvail()">✕ Unpublish</button>
+      </div>`;
+    document.getElementById('publishAvailBtn').className='publish-avail-btn';
+    document.getElementById('publishAvailBtn').innerHTML='⊕ Add Availability';
+  } else if(draft){
+    wrap.innerHTML=`<div class="avail-status-pill draft">💾 Draft saved — <button style="font-size:.68rem;color:#6366f1;background:none;border:none;cursor:pointer;font-family:var(--font);" onclick="openAvailModal()">Publish now</button></div>`;
+  } else { wrap.innerHTML=''; }
+}
+
+function jumpToAvailDate(){
+  const val=document.getElementById('availDateJump')?.value;
+  if(!val){document.getElementById('availDateResult').textContent='Please select a date.';return;}
+  const target=new Date(val); target.setHours(0,0,0,0);
+  const history=JSON.parse(localStorage.getItem(AVAIL_KEY+'_history')||'[]');
+  const current=JSON.parse(localStorage.getItem(AVAIL_KEY)||'null');
+  const all=current?[current,...history]:[...history];
+  const fmt=dt=>new Date(dt).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+  const found=all.find(a=>{
+    const from=new Date(a.from); from.setHours(0,0,0,0);
+    const to=new Date(a.to); to.setHours(23,59,59,999);
+    return target>=from&&target<=to;
+  });
+  const res=document.getElementById('availDateResult');
+  if(found){
+    res.innerHTML=`<span style="color:var(--accent-dark);font-weight:600;">✅ ${fmt(found.from)} – ${fmt(found.to)}</span> · ${(found.specialities||[]).join(', ')} · ${found.isPublished?'Published':'Unpublished'}`;
+  } else {
+    res.textContent='No availability found for that date.';
+  }
+}
+
+function unpublishAvail(){
+  if(!confirm('Remove your availability from the community page?'))return;
+  const u = getUser();
+  const coachKey = u?.id || u?.email || u?.name || 'coach_1';
+  // Clear both keys
+  const d=JSON.parse(localStorage.getItem(AVAIL_KEY)||'null');
+  if(d){d.isPublished=false;localStorage.setItem(AVAIL_KEY,JSON.stringify(d));}
+  const perCoachKey = AVAIL_KEY+'_'+coachKey;
+  const pd=JSON.parse(localStorage.getItem(perCoachKey)||'null');
+  if(pd){pd.isPublished=false;localStorage.setItem(perCoachKey,JSON.stringify(pd));}
+  localStorage.setItem('wa_coaches_updated',Date.now()+'');
+  fetch(API+'/coach/availability',{method:'DELETE',headers:{'Authorization':'Bearer '+getToken()}}).catch(()=>{});
+  showToast('Availability removed from community');
+  renderAvailStatus();
+}
+
+renderAvailStatus();
+
+// ══════════════════════════════════════════
+// REQUESTS MODAL
+// ══════════════════════════════════════════
+const MAX_ACCEPTED = 5;
+
+function openRequestsModal(){
+  const pub=JSON.parse(localStorage.getItem(AVAIL_KEY)||'null');
+  if(!pub){showToast('No published availability found.','error');return;}
+  const reqs=pub.requests||[];
+  const accepted=reqs.filter(r=>r.status==='accepted').length;
+  document.getElementById('reqCapInfo').innerHTML=
+    `<strong>${accepted}/${MAX_ACCEPTED}</strong> spots accepted · <span style="color:${accepted>=MAX_ACCEPTED?'var(--red)':'var(--accent-dark)'};">${accepted>=MAX_ACCEPTED?'All spots filled! Consider unpublishing.':'You can accept '+(MAX_ACCEPTED-accepted)+' more.'}</span>`;
+  if(!reqs.length){
+    document.getElementById('reqList').innerHTML='<div style="font-size:.82rem;color:var(--text-muted);text-align:center;padding:1.5rem 0;font-style:italic;">No requests yet. Achievers will apply from the community page.</div>';
+  } else {
+    document.getElementById('reqList').innerHTML=reqs.map((r,i)=>{
+      const avatarHtml=r.avatar&&r.avatar.startsWith('data:')
+        ?`<img src="${r.avatar}" alt="User">`
+        :`<span>${r.avatar||'👤'}</span>`;
+      const canAccept=r.status==='pending'&&accepted<MAX_ACCEPTED;
+      const statusBadge=r.status==='accepted'?'<span class="req-status-badge req-accepted">✅ Accepted</span>'
+        :r.status==='declined'?'<span class="req-status-badge req-declined">✕ Declined</span>'
+        :'<span class="req-status-badge req-pending">⏳ Pending</span>';
+      return `<div class="req-item">
+        <div class="req-item-header">
+          <div class="req-av">${avatarHtml}</div>
+          <div style="flex:1;"><div class="req-name">${r.name||'Achiever'}</div><div class="req-date">${new Date(r.sentAt||Date.now()).toLocaleDateString('en-GB')}</div></div>
+          ${statusBadge}
+        </div>
+        <div class="req-msg">"${r.message||''}"</div>
+        <div class="req-actions">
+          ${r.status==='pending'?`
+            <button class="req-accept" onclick="handleRequest(${i},'accepted')" ${canAccept?'':'disabled'} title="${canAccept?'':'Maximum spots reached'}">${canAccept?'✅ Accept':'Max Reached'}</button>
+            <button class="req-decline" onclick="handleRequest(${i},'declined')">✕ Decline</button>
+          `:''}
+          <a href="messages.html" class="req-decline" style="text-decoration:none;display:inline-flex;align-items:center;">💬 Message</a>
+        </div>
+      </div>`;
+    }).join('');
+  }
+  document.getElementById('requestsModal').classList.add('open');
+}
+function closeRequestsModal(){document.getElementById('requestsModal').classList.remove('open');}
+
+function handleRequest(idx, status){
+  const pub=JSON.parse(localStorage.getItem(AVAIL_KEY)||'null');
+  if(!pub||!pub.requests)return;
+  const reqs=pub.requests;
+  const accepted=reqs.filter(r=>r.status==='accepted').length;
+  if(status==='accepted'&&accepted>=MAX_ACCEPTED){showToast('Maximum 5 spots already accepted.','error');return;}
+  reqs[idx].status=status;
+  localStorage.setItem(AVAIL_KEY,JSON.stringify(pub));
+  const u=getUser();
+  if(u){
+    const storageKey=AVAIL_KEY+'_'+String(u.id||u.email||u.name||'coach_1');
+    localStorage.setItem(storageKey,JSON.stringify(pub));
+  }
+  localStorage.setItem('wa_coaches_updated',Date.now()+'');
+  openRequestsModal(); // re-render
+  renderAvailStatus();
+  showToast(status==='accepted'?'✅ Request accepted!':'Request declined.');
+}
+
+// ══════════════════════════════════════════
+// HISTORY MODAL
+// ══════════════════════════════════════════
+function openHistoryModal(){
+  const history=JSON.parse(localStorage.getItem(AVAIL_KEY+'_history')||'[]');
+  const current=JSON.parse(localStorage.getItem(AVAIL_KEY)||'null');
+  const all=current?[current,...history]:[...history];
+  renderHistoryList(all);
+  document.getElementById('historyModal').classList.add('open');
+}
+function closeHistoryModal(){document.getElementById('historyModal').classList.remove('open');}
+
+function renderHistoryList(all){
+  const fmt=dt=>{try{return new Date(dt).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});}catch(e){return dt;}};
+  if(!all.length){
+    document.getElementById('histList').innerHTML='<div style="font-size:.82rem;color:var(--text-muted);text-align:center;padding:1rem 0;font-style:italic;">No availability history yet.</div>';
+    return;
+  }
+  document.getElementById('histList').innerHTML=all.map(a=>`
+    <div class="hist-item">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <div class="hist-period">📆 ${fmt(a.from)} → ${fmt(a.to)}</div>
+        <span style="font-size:.7rem;font-weight:700;padding:.12rem .45rem;border-radius:99px;background:${a.isPublished?'#dcfce7':'#f3f4f6'};color:${a.isPublished?'#166534':'var(--text-muted)'};">${a.isPublished?'Published':'Unpublished'}</span>
+      </div>
+      <div class="hist-specs">🌍 ${a.timezone||'—'} · 🎯 ${(a.specialities||[]).join(', ')||'—'}</div>
+      <div style="font-size:.7rem;color:var(--text-muted);margin-top:.15rem;">👥 ${(a.requests||[]).filter(r=>r.status==='accepted').length} accepted · ${(a.requests||[]).length} total requests</div>
+    </div>`).join('');
+}
+
+function jumpToDate(){
+  const val=document.getElementById('histDateJump').value;
+  if(!val)return;
+  const target=new Date(val);
+  const history=JSON.parse(localStorage.getItem(AVAIL_KEY+'_history')||'[]');
+  const current=JSON.parse(localStorage.getItem(AVAIL_KEY)||'null');
+  const all=current?[current,...history]:[...history];
+  const filtered=all.filter(a=>{
+    const from=new Date(a.from); const to=new Date(a.to);
+    return target>=from&&target<=to;
+  });
+  if(filtered.length){renderHistoryList(filtered);showToast(`Showing ${filtered.length} availability period(s) for that date.`);}
+  else{document.getElementById('histList').innerHTML='<div style="font-size:.82rem;color:var(--text-muted);text-align:center;padding:1rem;font-style:italic;">No availability found for that date.</div>';}
+}
+
+// Save to history on unpublish
+const _origUnpublish = unpublishAvail;
+function jumpToAvailDate(){
+  const val=document.getElementById('availDateJump')?.value;
+  if(!val){document.getElementById('availDateResult').textContent='Please select a date.';return;}
+  const target=new Date(val); target.setHours(0,0,0,0);
+  const history=JSON.parse(localStorage.getItem(AVAIL_KEY+'_history')||'[]');
+  const current=JSON.parse(localStorage.getItem(AVAIL_KEY)||'null');
+  const all=current?[current,...history]:[...history];
+  const fmt=dt=>new Date(dt).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+  const found=all.find(a=>{
+    const from=new Date(a.from); from.setHours(0,0,0,0);
+    const to=new Date(a.to); to.setHours(23,59,59,999);
+    return target>=from&&target<=to;
+  });
+  const res=document.getElementById('availDateResult');
+  if(found){
+    res.innerHTML=`<span style="color:var(--accent-dark);font-weight:600;">✅ ${fmt(found.from)} – ${fmt(found.to)}</span> · ${(found.specialities||[]).join(', ')} · ${found.isPublished?'Published':'Unpublished'}`;
+  } else {
+    res.textContent='No availability found for that date.';
+  }
+}
+
+function unpublishAvail(){
+  const pub=JSON.parse(localStorage.getItem(AVAIL_KEY)||'null');
+  if(pub){
+    const history=JSON.parse(localStorage.getItem(AVAIL_KEY+'_history')||'[]');
+    history.unshift({...pub,isPublished:false,unpublishedAt:Date.now()});
+    localStorage.setItem(AVAIL_KEY+'_history',JSON.stringify(history.slice(0,20)));
+  }
+  _origUnpublish();
+}
+
+// Listen for new requests from community page
+window.addEventListener('storage',e=>{
+  if(e.key&&e.key.startsWith(AVAIL_KEY+'_req')){renderAvailStatus();}
 });
 
 // ══════════════════════════════════════════
