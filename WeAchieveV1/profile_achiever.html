@@ -1945,6 +1945,11 @@
         if (localStorage.getItem('wa_last_streak_day') !== today) {
           localStorage.setItem('wa_last_streak_day', today);
           incrementStreak();
+          // Award Legendary Consistency badge at 7-day streak
+          const streakNow = getStreak();
+          if (streakNow >= 7) {
+            awardBadge('🔥 Legendary Consistency');
+          }
           localStorage.setItem('wa_cal_' + new Date().getDate(), 'fire');
           renderCal();
           showToast('🔥 Daily streak! Keep it up!');
@@ -2282,24 +2287,63 @@
     function nextMonth() { calM++; if (calM > 11) { calM = 0; calY++; } renderCal(); }
 
     // ── Init ──
+    // ── Rank badge helper (same logic as community page) ──
+    function getRankBadge(pos) {
+      if (pos === 0) return { emoji: '🏆', label: 'Discipline Master' };
+      if (pos === 1) return { emoji: '🥇', label: 'Unstoppable' };
+      if (pos === 2) return { emoji: '🥈', label: 'Peak Performer' };
+      if (pos === 3) return { emoji: '🥉', label: 'Apex Habit' };
+      if (pos === 4) return { emoji: '⭐', label: 'Rising Star' };
+      return { emoji: '🚀', label: 'Limit Breaker' };
+    }
+
     function initProfile() {
       const u = getUser();
       if (u) {
         const displayName = (u.firstName && u.lastName) ? u.firstName + ' ' + u.lastName : (u.firstName || u.name || 'User');
-        document.getElementById('profileName').textContent = displayName;
+
+        // Premium crown before name
+        const premiumCrown = u.isPremium ? '👑 ' : '';
+        document.getElementById('profileName').textContent = premiumCrown + displayName;
         document.getElementById('ptsDisplay').textContent = (u.points || 0).toLocaleString() + ' pts';
-        document.getElementById('medalsRow').textContent = (u.badges || []).slice(0, 3).join('') || '—';
+
+        // Build medals: rank badge (fetched async) + streak badge + custom badges
+        buildMedalsRow(u);
+
         const circle = document.getElementById('avatarCircle');
         if (u.avatar) {
           circle.innerHTML = `<img src="${u.avatar}" alt="Avatar" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
         } else {
           circle.innerHTML = '👩';
         }
-        // Update user-points-display spans
         document.querySelectorAll('.user-points-display').forEach(el => {
           el.textContent = (u.points || 0).toLocaleString() + ' pts';
         });
       }
+    }
+
+    async function buildMedalsRow(u) {
+      let parts = [];
+      // Streak badge
+      if ((u.streak || 0) >= 7) parts.push('🔥 Legendary Consistency');
+      // Rank badge — fetch top 25 from server to find position
+      try {
+        const res = await fetch('http://localhost:5000/api/users', { headers: { 'Authorization': 'Bearer ' + getToken() } });
+        if (res.ok) {
+          const d = await res.json();
+          const sorted = (d.users || []).sort((a, b) => (b.pts||0) - (a.pts||0)).slice(0, 25);
+          const pos = sorted.findIndex(x => x.id === u.id);
+          if (pos >= 0) {
+            const rb = getRankBadge(pos);
+            parts.unshift(rb.emoji + ' ' + rb.label);
+          }
+        }
+      } catch(e) {}
+      // Custom badges
+      const custom = (u.badges || []);
+      if (custom.length) parts.push(custom.join(' '));
+      const el = document.getElementById('medalsRow');
+      if (el) el.textContent = parts.join('  ') || '—';
     }
 
     checkDayReset(); initProfile(); renderCal(); loadCoach(); loadAll(); updateDateLabel();

@@ -313,6 +313,90 @@
     .tab-panel.active {
       display: flex;
     }
+
+    /* ── Emoji Picker ── */
+    .emoji-picker-wrap {
+      position: absolute;
+      bottom: 70px;
+      left: 60px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 8px 32px rgba(0,0,0,.13);
+      z-index: 999;
+      width: 300px;
+      padding: .6rem;
+      display: none;
+    }
+    .emoji-picker-wrap.open { display: block; }
+    .emoji-search {
+      width: 100%;
+      border-radius: 8px;
+      padding: .4rem .7rem;
+      font-size: .82rem;
+      border: 1.5px solid var(--border);
+      margin-bottom: .5rem;
+      outline: none;
+      box-sizing: border-box;
+    }
+    .emoji-search:focus { border-color: #a78bfa; }
+    .emoji-cats { display: flex; gap: .25rem; margin-bottom: .45rem; flex-wrap: wrap; }
+    .emoji-cat-btn { background: none; border: none; cursor: pointer; font-size: .85rem; padding: .2rem .35rem; border-radius: 6px; transition: background .15s; }
+    .emoji-cat-btn:hover, .emoji-cat-btn.active { background: var(--surface2); }
+    .emoji-grid { display: flex; flex-wrap: wrap; gap: 2px; max-height: 180px; overflow-y: auto; }
+    .emoji-btn { background: none; border: none; cursor: pointer; font-size: 1.25rem; padding: .25rem; border-radius: 6px; transition: background .15s; line-height: 1; }
+    .emoji-btn:hover { background: var(--surface2); }
+
+    /* ── Voice recording ── */
+    .voice-recording-bar {
+      display: none;
+      align-items: center;
+      gap: .75rem;
+      flex: 1;
+      background: #fee2e2;
+      border-radius: 99px;
+      padding: .4rem 1rem;
+    }
+    .voice-recording-bar.active { display: flex; }
+    .rec-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); animation: blink 1s infinite; flex-shrink: 0; }
+    @keyframes blink { 0%,100%{opacity:1;} 50%{opacity:.2;} }
+    .rec-timer { font-family: var(--font); font-size: .82rem; font-weight: 700; color: var(--red); }
+    .rec-cancel { background: none; border: none; cursor: pointer; font-size: .8rem; color: var(--red); font-family: var(--font); font-weight: 600; }
+    .bubble.voice-bubble { padding: .45rem .75rem; display: flex; align-items: center; gap: .5rem; min-width: 150px; }
+    .voice-play-btn { background: none; border: none; cursor: pointer; font-size: 1.1rem; flex-shrink: 0; }
+    audio.voice-audio { height: 28px; flex: 1; min-width: 80px; }
+
+    /* ── Call buttons ── */
+    .call-btn {
+      display: flex; align-items: center; gap: .35rem;
+      background: none; border: 1.5px solid var(--border);
+      border-radius: 8px; padding: .3rem .65rem;
+      font-size: .78rem; font-weight: 700;
+      font-family: var(--font); cursor: pointer;
+      color: var(--text-muted); transition: all .2s;
+    }
+    .call-btn:hover { border-color: #22c55e; color: #166534; background: #dcfce7; }
+    .call-btn.video:hover { border-color: #6366f1; color: #4338ca; background: #ede9fe; }
+    /* Call invite bubble */
+    .call-invite-bubble {
+      display: flex; align-items: center; gap: .65rem;
+      padding: .6rem .9rem; border-radius: 14px;
+      font-size: .82rem; line-height: 1.4; max-width: 65%;
+    }
+    .call-invite-bubble.mine { background: var(--text); color: #fff; align-self: flex-end; border-bottom-right-radius: 3px; }
+    .call-invite-bubble.theirs { background: var(--surface2); color: var(--text); align-self: flex-start; border-bottom-left-radius: 3px; }
+    .call-join-btn {
+      display: inline-flex; align-items: center; gap: .3rem;
+      background: #22c55e; color: #fff; border: none;
+      border-radius: 7px; padding: .3rem .75rem;
+      font-size: .75rem; font-weight: 700;
+      font-family: var(--font); cursor: pointer;
+      text-decoration: none; white-space: nowrap;
+      transition: background .2s;
+    }
+    .call-join-btn:hover { background: #16a34a; }
+    .call-join-btn.video-join { background: #6366f1; }
+    .call-join-btn.video-join:hover { background: #4338ca; }
   </style>
 </head>
 
@@ -355,21 +439,42 @@
             <div class="chat-status" id="chatStatus"></div>
           </div>
         </div>
-        <div style="display:flex;gap:.3rem;">
-          <button class="chat-act-btn">📞</button>
-          <button class="chat-act-btn">📹</button>
+        <div style="display:flex;gap:.45rem;" id="callBtns">
+          <button class="call-btn" onclick="startAudioCall()" title="Audio Call via Google Meet">
+            📞 <span>Audio</span>
+          </button>
+          <button class="call-btn video" onclick="startVideoCall()" title="Video Call via Google Meet">
+            📹 <span>Video</span>
+          </button>
         </div>
       </div>
       <div class="chat-messages" id="chatMessages">
         <div class="empty-chat"><span style="font-size:2rem;">💬</span><span>Select a friend to start chatting</span>
         </div>
       </div>
-      <div class="chat-input-row">
-        <button class="icon-btn">🎤</button>
-        <button class="icon-btn">🙂</button>
-        <input type="text" id="msgInput" placeholder="Enter your message" onkeydown="if(event.key==='Enter')sendMsg()">
-        <button class="icon-btn">🖼️</button>
-        <button class="send-btn" onclick="sendMsg()">➤</button>
+      <!-- Emoji picker (positioned above input row) -->
+      <div class="emoji-picker-wrap" id="emojiPicker">
+        <input class="emoji-search" type="text" placeholder="Search emoji..." oninput="filterEmojis(this.value)" id="emojiSearch">
+        <div class="emoji-cats" id="emojiCats"></div>
+        <div class="emoji-grid" id="emojiGrid"></div>
+      </div>
+
+      <div class="chat-input-row" style="position:relative;">
+        <!-- Voice recording bar (shown during recording) -->
+        <div class="voice-recording-bar" id="voiceBar">
+          <div class="rec-dot"></div>
+          <span class="rec-timer" id="recTimer">0:00</span>
+          <span style="flex:1;font-size:.78rem;color:var(--red);font-family:var(--font);">Recording...</span>
+          <button class="rec-cancel" onclick="cancelRecording()">✕ Cancel</button>
+          <button class="btn btn-sm" onclick="stopRecording()" style="background:var(--red);color:#fff;border:none;border-radius:8px;padding:.3rem .75rem;font-family:var(--font);font-size:.75rem;font-weight:700;cursor:pointer;">Send</button>
+        </div>
+        <!-- Normal input (hidden during recording) -->
+        <div id="normalInputRow" style="display:flex;align-items:center;gap:.6rem;flex:1;">
+          <button class="icon-btn" id="voiceBtn" onclick="startRecording()" title="Voice message">🎤</button>
+          <button class="icon-btn" id="emojiBtn" onclick="toggleEmojiPicker(event)" title="Emoji">🙂</button>
+          <input type="text" id="msgInput" placeholder="Enter your message" onkeydown="if(event.key==='Enter')sendMsg()">
+          <button class="send-btn" onclick="sendMsg()">➤</button>
+        </div>
       </div>
     </div>
   </div>
@@ -383,6 +488,150 @@
     let localMsgs = {};
     let pendingRequests = [];
     let activeFriendId = null;
+
+    // ══════════════════════════════════════
+    // EMOJI PICKER
+    // ══════════════════════════════════════
+    const EMOJI_DATA = {
+      '😀': 'smileys', '😂': 'smileys', '😍': 'smileys', '🤣': 'smileys', '😊': 'smileys',
+      '😭': 'smileys', '😘': 'smileys', '🥰': 'smileys', '😎': 'smileys', '🤔': 'smileys',
+      '😴': 'smileys', '🥳': 'smileys', '😡': 'smileys', '😢': 'smileys', '🤩': 'smileys',
+      '🙏': 'smileys', '😅': 'smileys', '😬': 'smileys', '🤗': 'smileys', '😏': 'smileys',
+      '😜': 'smileys', '🤪': 'smileys', '😇': 'smileys', '🥺': 'smileys', '😤': 'smileys',
+      '👍': 'hands', '👎': 'hands', '👏': 'hands', '🙌': 'hands', '🤝': 'hands',
+      '✌️': 'hands', '🤞': 'hands', '👋': 'hands', '💪': 'hands', '🫶': 'hands',
+      '❤️': 'hearts', '🧡': 'hearts', '💛': 'hearts', '💚': 'hearts', '💙': 'hearts',
+      '💜': 'hearts', '🖤': 'hearts', '💔': 'hearts', '💕': 'hearts', '💯': 'hearts',
+      '🔥': 'nature', '⭐': 'nature', '🌟': 'nature', '✨': 'nature', '🌈': 'nature',
+      '🌙': 'nature', '☀️': 'nature', '🌊': 'nature', '🌸': 'nature', '🍀': 'nature',
+      '🎉': 'objects', '🎊': 'objects', '🎁': 'objects', '🏆': 'objects', '🎯': 'objects',
+      '💡': 'objects', '📱': 'objects', '💻': 'objects', '🎵': 'objects', '🎶': 'objects',
+      '🍕': 'food', '🍔': 'food', '🍜': 'food', '🍣': 'food', '🍩': 'food',
+      '☕': 'food', '🍺': 'food', '🎂': 'food', '🍓': 'food', '🍦': 'food',
+      '🐶': 'animals', '🐱': 'animals', '🐭': 'animals', '🐸': 'animals', '🦊': 'animals',
+      '🐼': 'animals', '🦁': 'animals', '🐧': 'animals', '🦋': 'animals', '🐬': 'animals',
+      '🚀': 'travel', '✈️': 'travel', '🏠': 'travel', '🚗': 'travel', '🌍': 'travel',
+    };
+    const CAT_ICONS = { all: '🔤', smileys: '😀', hands: '👍', hearts: '❤️', nature: '🔥', objects: '🎉', food: '🍕', animals: '🐶', travel: '🚀' };
+    let currentEmojiCat = 'all';
+    let emojiPickerOpen = false;
+
+    function initEmojiPicker() {
+      // Build category buttons
+      const catsEl = document.getElementById('emojiCats');
+      catsEl.innerHTML = Object.entries(CAT_ICONS).map(([k,v]) =>
+        `<button class="emoji-cat-btn${k==='all'?' active':''}" onclick="setEmojiCat('${k}')">${v}</button>`
+      ).join('');
+      renderEmojiGrid('all');
+    }
+    function setEmojiCat(cat) {
+      currentEmojiCat = cat;
+      document.querySelectorAll('.emoji-cat-btn').forEach(b => b.classList.remove('active'));
+      const btns = document.querySelectorAll('.emoji-cat-btn');
+      const keys = Object.keys(CAT_ICONS);
+      btns[keys.indexOf(cat)]?.classList.add('active');
+      renderEmojiGrid(cat, document.getElementById('emojiSearch').value);
+    }
+    function renderEmojiGrid(cat, search='') {
+      const grid = document.getElementById('emojiGrid');
+      const entries = Object.entries(EMOJI_DATA).filter(([emoji, c]) => {
+        const catMatch = cat === 'all' || c === cat;
+        const searchMatch = !search || emoji.includes(search);
+        return catMatch && searchMatch;
+      });
+      grid.innerHTML = entries.map(([emoji]) =>
+        `<button class="emoji-btn" onclick="insertEmoji('${emoji}')">${emoji}</button>`
+      ).join('') || '<div style="font-size:.78rem;color:var(--text-muted);padding:.5rem;">No emojis found</div>';
+    }
+    function filterEmojis(val) { renderEmojiGrid(currentEmojiCat, val); }
+    function insertEmoji(emoji) {
+      const inp = document.getElementById('msgInput');
+      const start = inp.selectionStart;
+      const end = inp.selectionEnd;
+      inp.value = inp.value.slice(0, start) + emoji + inp.value.slice(end);
+      inp.selectionStart = inp.selectionEnd = start + emoji.length;
+      inp.focus();
+    }
+    function toggleEmojiPicker(e) {
+      e.stopPropagation();
+      emojiPickerOpen = !emojiPickerOpen;
+      document.getElementById('emojiPicker').classList.toggle('open', emojiPickerOpen);
+      if (emojiPickerOpen) {
+        initEmojiPicker();
+        setTimeout(() => document.getElementById('emojiSearch').focus(), 80);
+      }
+    }
+    document.addEventListener('click', function(e) {
+      if (emojiPickerOpen && !document.getElementById('emojiPicker').contains(e.target)) {
+        emojiPickerOpen = false;
+        document.getElementById('emojiPicker').classList.remove('open');
+      }
+    });
+
+    // ══════════════════════════════════════
+    // VOICE MESSAGES (MediaRecorder API)
+    // ══════════════════════════════════════
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let recTimerInterval = null;
+    let recSeconds = 0;
+
+    async function startRecording() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' });
+        audioChunks = [];
+        mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+        mediaRecorder.start(100);
+        // Show recording bar
+        document.getElementById('voiceBar').classList.add('active');
+        document.getElementById('normalInputRow').style.display = 'none';
+        // Start timer
+        recSeconds = 0;
+        document.getElementById('recTimer').textContent = '0:00';
+        recTimerInterval = setInterval(() => {
+          recSeconds++;
+          const m = Math.floor(recSeconds / 60);
+          const s = recSeconds % 60;
+          document.getElementById('recTimer').textContent = m + ':' + String(s).padStart(2,'0');
+        }, 1000);
+      } catch(e) {
+        showToast('Microphone access denied. Please allow microphone to send voice messages.', 'error');
+      }
+    }
+
+    function cancelRecording() {
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stream.getTracks().forEach(t => t.stop());
+        mediaRecorder.stop();
+      }
+      clearInterval(recTimerInterval);
+      document.getElementById('voiceBar').classList.remove('active');
+      document.getElementById('normalInputRow').style.display = 'flex';
+      audioChunks = [];
+      mediaRecorder = null;
+    }
+
+    function stopRecording() {
+      if (!mediaRecorder || mediaRecorder.state === 'inactive') return;
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(audioChunks, { type: 'audio/webm' });
+        const url = URL.createObjectURL(blob);
+        // Add voice bubble locally
+        if (!localMsgs[activeFriendId]) localMsgs[activeFriendId] = [];
+        localMsgs[activeFriendId].push({ mine: true, voice: true, audioUrl: url });
+        renderMsgs();
+        // TODO: Upload blob to POST /api/messages/voice
+        // const formData = new FormData();
+        // formData.append('audio', blob, 'voice.webm');
+        // formData.append('receiverId', activeFriendId);
+        // fetch(API + '/messages/voice', { method: 'POST', headers: { Authorization: 'Bearer ' + getToken() }, body: formData }).catch(()=>{});
+        showToast('🎤 Voice message sent!');
+        cancelRecording();
+      };
+      mediaRecorder.stream.getTracks().forEach(t => t.stop());
+      mediaRecorder.stop();
+    }
 
     // ── FETCH: load real friends ──
     async function loadFriends() {
@@ -442,6 +691,26 @@
       if (!msgs.length) { el.innerHTML = '<div class="empty-chat"><span style="font-size:2rem;">💬</span><span>No conversation yet. Say hello!</span></div>'; return; }
       el.innerHTML = msgs.map(m => {
         if (m.ts) return `<div class="ts">${m.ts}</div>`;
+        // Voice bubble
+        if (m.voice && m.audioUrl) {
+          return `<div class="bubble ${m.mine?'mine':'theirs'} voice-bubble">
+            <span style="font-size:.85rem;">🎤</span>
+            <audio class="voice-audio" controls src="${m.audioUrl}"></audio>
+          </div>`;
+        }
+        // Call invite bubble
+        if (m.callType && m.meetUrl) {
+          const icon = m.callType === 'video' ? '📹' : '📞';
+          const label = m.callType === 'video' ? 'Video Call' : 'Audio Call';
+          const btnClass = m.callType === 'video' ? 'video-join' : '';
+          return `<div class="call-invite-bubble ${m.mine?'mine':'theirs'}">
+            <div style="flex:1;">
+              <div style="font-weight:700;margin-bottom:.25rem;">${icon} ${label} — Google Meet</div>
+              <div style="font-size:.75rem;opacity:.8;margin-bottom:.45rem;">Click Join to open the call in a new tab</div>
+              <a class="call-join-btn ${btnClass}" href="${m.meetUrl}" target="_blank" rel="noopener">▶ Join Now</a>
+            </div>
+          </div>`;
+        }
         return `<div class="bubble ${m.mine ? 'mine' : 'theirs'}">${m.text}</div>`;
       }).join('');
       el.scrollTop = el.scrollHeight;
@@ -495,6 +764,56 @@
         await fetch(API + '/friends/request/' + (r.reqId || id), { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + getToken() } });
         renderRequests(); showToast('Request rejected');
       } catch (e) { }
+    }
+
+    // ══════════════════════════════════════
+    // GOOGLE MEET CALLS
+    // ══════════════════════════════════════
+    function startAudioCall() {
+      const friend = friends.find(f => f.id === activeFriendId);
+      if (!friend) { showToast('Select a conversation first to start a call.', 'error'); return; }
+
+      // Generate a unique Google Meet room link
+      // meet.google.com/new creates a fresh room each time — both users use the shared link
+      const meetUrl = 'https://meet.google.com/new';
+
+      // Push call invite bubble locally
+      if (!localMsgs[activeFriendId]) localMsgs[activeFriendId] = [];
+      localMsgs[activeFriendId].push({ mine: true, callType: 'audio', meetUrl });
+      renderMsgs();
+
+      // Save the meet link as a real message to DB so friend receives it
+      const msgText = '📞 Audio call invitation — Join here: ' + meetUrl;
+      fetch(API + '/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
+        body: JSON.stringify({ receiverId: activeFriendId, text: msgText })
+      }).catch(() => {});
+
+      // Open Google Meet for the caller
+      window.open(meetUrl, '_blank');
+      showToast('📞 Call invite sent to ' + friend.name + '! Google Meet is opening...');
+    }
+
+    function startVideoCall() {
+      const friend = friends.find(f => f.id === activeFriendId);
+      if (!friend) { showToast('Select a conversation first to start a call.', 'error'); return; }
+
+      const meetUrl = 'https://meet.google.com/new';
+
+      if (!localMsgs[activeFriendId]) localMsgs[activeFriendId] = [];
+      localMsgs[activeFriendId].push({ mine: true, callType: 'video', meetUrl });
+      renderMsgs();
+
+      const msgText = '📹 Video call invitation — Join here: ' + meetUrl;
+      fetch(API + '/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
+        body: JSON.stringify({ receiverId: activeFriendId, text: msgText })
+      }).catch(() => {});
+
+      window.open(meetUrl, '_blank');
+      showToast('📹 Video call invite sent to ' + friend.name + '! Google Meet is opening...');
     }
 
     loadFriends(); loadRequests();

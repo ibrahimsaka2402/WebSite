@@ -704,37 +704,71 @@
       } catch (e) { }
     }
 
-    async function loadRanks() {
-      try {
-        const res = await fetch(API + '/friends', { headers: { 'Authorization': 'Bearer ' + getToken() } });
-        if (res.ok) {
-          const d = await res.json();
-          rankedFriends = d.friends;
-          const u = getUser();
-          if (u) {
-            // Push yourself to comparing list
-            rankedFriends.push({ id: u.id, name: u.firstName + ' ' + u.lastName + ' (You)', avatar: '🔥', pts: u.points || 0 });
-          }
-          renderRanks();
-        }
-      } catch (e) { }
+    // ══════════════════════════════════════
+    // RANK BADGE LOGIC
+    // ══════════════════════════════════════
+    // Rank badges are assigned based on position in the FULL system leaderboard (top 25)
+    function getRankBadge(pos) {
+      // pos is 0-indexed
+      if (pos === 0) return { emoji: '🏆', label: 'Discipline Master' };
+      if (pos === 1) return { emoji: '🥇', label: 'Unstoppable' };
+      if (pos === 2) return { emoji: '🥈', label: 'Peak Performer' };
+      if (pos === 3) return { emoji: '🥉', label: 'Apex Habit' };
+      if (pos === 4) return { emoji: '⭐', label: 'Rising Star' };
+      return { emoji: '🚀', label: 'Limit Breaker' };
     }
 
+    async function loadRanks() {
+      try {
+        // Use /api/users to get ALL system users for proper global ranking
+        const res = await fetch(API + '/users', { headers: { 'Authorization': 'Bearer ' + getToken() } });
+        if (res.ok) {
+          const d = await res.json();
+          // Sort all users by points desc, take top 25
+          // Coaches are excluded from the ranks — only achievers are listed
+          const allUsers = (d.users || []).filter(u => u.role !== 'coach').sort((a, b) => (b.pts||0) - (a.pts||0)).slice(0, 25);
+          // Tag current user as (You)
+          const me = getUser();
+          rankedFriends = allUsers.map(u => ({
+            ...u,
+            isMe: me && u.id === me.id,
+            displayName: (me && u.id === me.id) ? (u.name || u.firstName+' '+u.lastName) + ' (You)' : (u.name || u.firstName+' '+u.lastName)
+          }));
+          renderRanks();
+        }
+      } catch (e) {
+        // Fallback: show only self if API fails
+        const me = getUser();
+        if (me) {
+          rankedFriends = [{ ...me, displayName: (me.firstName+' '+me.lastName)+' (You)', isMe: true, pts: me.points||0 }];
+          renderRanks();
+        }
+      }
+    }
 
     function renderRanks() {
-      const sorted = [...rankedFriends].sort((a, b) => b.pts - a.pts);
-      const rankBadge = ['⭐', '🥇', '🥈', '🥉'];
-      document.getElementById('ranksList').innerHTML = sorted.map((u, i) => `
-    <div class="rank-row">
-      <div style="display:flex;align-items:center;gap:.5rem;">
-        <span style="font-size:.8rem;color:var(--text-muted);font-family:var(--font);width:16px;">${i + 1}.</span>
-        <button class="rank-name-btn" onclick="showProfilePopup(${u.id})">${u.name}</button>
-      </div>
-      <div style="display:flex;align-items:center;gap:.4rem;">
-        <span style="font-size:.78rem;color:var(--text-muted);font-family:var(--font);">${u.pts.toLocaleString()}</span>
-        <span>${rankBadge[i] || '🎖️'}</span>
-      </div>
-    </div>`).join('');
+      const sorted = [...rankedFriends]; // already sorted top 25
+      const el = document.getElementById('ranksList');
+      if (!sorted.length) { el.innerHTML = '<div style="font-size:.8rem;color:var(--text-muted);padding:.75rem;text-align:center;">No users yet</div>'; return; }
+      el.innerHTML = sorted.map((u, i) => {
+        const rb = getRankBadge(i);
+        const premiumBadge = u.isPremium ? '<span title="Pro Plan" style="font-size:.85rem;">👑</span>' : '';
+        const streakBadge = (u.streak >= 7) ? '<span title="Legendary Consistency" style="font-size:.8rem;">🔥</span>' : '';
+        const namePart = u.isMe
+          ? `<span style="font-family:var(--font);font-size:.85rem;font-weight:700;color:var(--accent-dark);">${premiumBadge}${u.displayName}</span>`
+          : `<button class="rank-name-btn" onclick="showProfilePopup(${u.id})">${premiumBadge}${u.displayName}</button>`;
+        return `<div class="rank-row" style="${u.isMe?'background:var(--surface2);border-radius:8px;':''}">
+          <div style="display:flex;align-items:center;gap:.45rem;flex:1;min-width:0;">
+            <span style="font-size:.78rem;color:var(--text-muted);font-family:var(--font);width:18px;flex-shrink:0;">${i+1}.</span>
+            ${namePart}
+            ${streakBadge}
+          </div>
+          <div style="display:flex;align-items:center;gap:.35rem;flex-shrink:0;">
+            <span style="font-size:.75rem;color:var(--text-muted);font-family:var(--font);">${(u.pts||0).toLocaleString()}</span>
+            <span title="${rb.label}" style="font-size:1rem;">${rb.emoji}</span>
+          </div>
+        </div>`;
+      }).join('');
     }
 
     // ── Search ──
@@ -758,9 +792,18 @@
       const u = communityUsers.find(x => x.id === userId); if (!u) return;
       selectedUserId = userId;
       document.getElementById('ppAvatar').textContent = u.avatar;
-      document.getElementById('ppName').textContent = u.name;
-      document.getElementById('ppPts').textContent = u.pts.toLocaleString() + ' pts';
-      document.getElementById('ppBadges').textContent = (u.badges || []).join(' ') || '—';
+      // Show premium crown before name
+      const premiumPrefix = u.isPremium ? '👑 ' : '';
+      document.getElementById('ppName').textContent = premiumPrefix + (u.name || u.firstName+' '+u.lastName);
+      document.getElementById('ppPts').textContent = (u.pts||0).toLocaleString() + ' pts';
+      // Build badges: rank badge + streak badge + custom badges
+      const rankPos = rankedFriends.findIndex(r => r.id === userId);
+      const rb = rankPos >= 0 ? getRankBadge(rankPos) : null;
+      const rankStr = rb ? rb.emoji + ' ' + rb.label : '';
+      const streakStr = (u.streak >= 7) ? '🔥 Legendary Consistency' : '';
+      const customBadges = (u.badges || []).join(' ');
+      const allBadges = [rankStr, streakStr, customBadges].filter(Boolean).join('  ');
+      document.getElementById('ppBadges').textContent = allBadges || '—';
       document.getElementById('ppStreak').textContent = '🔥 ' + (u.streak || 0) + ' day streak';
       document.getElementById('ppNote').textContent = u.note || '';
 
