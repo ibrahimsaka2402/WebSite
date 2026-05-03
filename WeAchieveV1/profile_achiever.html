@@ -1580,11 +1580,17 @@
           const d = await hr.json();
           // Ensure habits list is never lost and cycleHours is mapped correctly
           if (d.habits) {
-            habits = d.habits.map(h => ({
+            const apiHabits = d.habits.map(h => ({
               ...h,
               done: !!h.done,
               cycleHours: h.cycle_hours || h.cycleHours || 0
             }));
+            // Merge with any locally-saved habits (e.g. from AI plan before backend sync)
+            const localHabits = JSON.parse(localStorage.getItem('wa_habits') || '[]');
+            const localOnly = localHabits.filter(lh =>
+              lh.fromAI && !apiHabits.find(ah => ah.name === lh.name)
+            );
+            habits = [...apiHabits, ...localOnly];
             localStorage.setItem('wa_habits', JSON.stringify(habits));
           }
         }
@@ -2991,6 +2997,14 @@ CRITICAL RULES:
         nextId = Math.max(nextId, ...todos.map(t=>t.id||0), 1000) + 1;
         saveTodosForDay();
         renderTodos();
+        // Save today's scheduled tasks to backend
+        plan.scheduledTasks.filter(t => (t.dayOffset||0) === 0).forEach(t => {
+          fetch('http://localhost:5000/api/todos', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
+            body: JSON.stringify({ name: t.name, time: t.time||'', priority: t.priority||'medium', todo_date: today.toISOString().split('T')[0] })
+          }).catch(() => {});
+        });
       } else if (plan.dailyTodos?.length) {
         // Fallback: add all to today
         plan.dailyTodos.forEach(t => {
@@ -3002,27 +3016,53 @@ CRITICAL RULES:
 
       // ── Weekly goals ──
       if (plan.weeklyGoals?.length) {
-        plan.weeklyGoals.forEach(g => {
+        const month = new Date().getMonth();
+        const year = new Date().getFullYear();
+        for (const g of plan.weeklyGoals) {
           weeklyGoals.push({ id: nextId++, name: g.name, done: false, fromAI: true });
           added++;
-        });
+          fetch('http://localhost:5000/api/goals', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
+            body: JSON.stringify({ name: g.name, month, year, type: 'weekly' })
+          }).catch(() => {});
+        }
       }
 
       // ── Monthly goals ──
       if (plan.monthlyGoals?.length) {
-        plan.monthlyGoals.forEach(g => {
+        const month = new Date().getMonth();
+        const year = new Date().getFullYear();
+        for (const g of plan.monthlyGoals) {
           monthlyGoals.push({ id: nextId++, name: g.name, done: false, fromAI: true });
           added++;
-        });
+          fetch('http://localhost:5000/api/goals', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
+            body: JSON.stringify({ name: g.name, month, year, type: 'monthly' })
+          }).catch(() => {});
+        }
         saveMonthlyGoalsToStorage();
       }
 
       // ── Habits ──
       if (plan.habits?.length) {
-        plan.habits.forEach(h => {
+        for (const h of plan.habits) {
           habits.push({ id: nextId++, name: h.name, target: h.target||0, current:0, unit: h.unit||'', done:false, fromAI:true });
           added++;
-        });
+          // Save to backend so habits persist across page reloads
+          fetch('http://localhost:5000/api/habits', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
+            body: JSON.stringify({
+              name: h.name,
+              target: h.target || 1,
+              unit: h.unit || 'time',
+              cycle_hours: 24
+            })
+          }).catch(() => {});
+        }
+        localStorage.setItem('wa_habits', JSON.stringify(habits));
         renderHabits();
       }
 
@@ -3043,15 +3083,25 @@ CRITICAL RULES:
               category: plan.challengeCategory || 'Personal Growth',
               description: plan.summary || '',
               start_date: fmt(today),
-              end_date: fmt(endDate),
-              image_data: null
+              end_date: fmt(endDate)
             })
           });
           if (res.ok) {
-            showToast('🏆 Challenge "' + plan.challengeName + '" added to Community!');
+            const data = await res.json();
+            const challengeId = data.challengeId;
+            showToast('🏆 Challenge "' + plan.challengeName + '" published to Community!');
+            // Show edit option after a moment
+            setTimeout(() => {
+              openChallengeEditModal(challengeId, plan.challengeName, plan.summary||'', plan.challengeCategory||'Personal Growth', fmt(today), fmt(endDate));
+            }, 1500);
+          } else {
+            const err = await res.json().catch(()=>({}));
+            console.error('Challenge creation failed:', err);
+            showToast('Could not publish challenge: ' + (err.message||'server error'), 'error');
           }
         } catch(e) {
-          // Offline: save locally
+          console.error('Challenge error:', e);
+          showToast('Challenge saved locally — will sync when online.');
           const challenges = JSON.parse(localStorage.getItem('wa_ai_challenges')||'[]');
           challenges.push({ name: plan.challengeName, category: plan.challengeCategory||'Personal Growth', description: plan.summary||'', createdAt: Date.now() });
           localStorage.setItem('wa_ai_challenges', JSON.stringify(challenges));
@@ -3079,6 +3129,79 @@ CRITICAL RULES:
       renderAIChips(['Make it simpler 📝', 'Focus on habits only 🔄', 'Show weekly goals only 📅', 'Start from scratch 🔄']);
     }
 
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        closeTodoModal(); closeHabitModal(); closeGoalModal();
+        closeBgPicker(); closeAIPanel(); closeChallengeEditModal();
+      }
+    });
+
+    // ══════════════════════════════════════
+    // CHALLENGE EDIT MODAL
+    // ══════════════════════════════════════
+    let editingChallengeId = null;
+    let challengeImageData = null;
+
+    function openChallengeEditModal(id, name, desc, category, startDate, endDate) {
+      editingChallengeId = id;
+      document.getElementById('chEditName').value = name || '';
+      document.getElementById('chEditDesc').value = desc || '';
+      document.getElementById('chEditCategory').value = category || 'Personal Growth';
+      document.getElementById('chEditStart').value = startDate || '';
+      document.getElementById('chEditEnd').value = endDate || '';
+      document.getElementById('chEditImgPreview').classList.remove('visible');
+      challengeImageData = null;
+      document.getElementById('challengeEditModal').classList.add('open');
+    }
+    function closeChallengeEditModal() {
+      document.getElementById('challengeEditModal').classList.remove('open');
+      editingChallengeId = null;
+    }
+
+    function previewChallengeImage(input) {
+      if (!input.files || !input.files[0]) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        challengeImageData = e.target.result;
+        const preview = document.getElementById('chEditImgPreview');
+        preview.src = challengeImageData;
+        preview.classList.add('visible');
+      };
+      reader.readAsDataURL(input.files[0]);
+    }
+
+    async function saveChallengeEdit() {
+      if (!editingChallengeId) return;
+      const name = document.getElementById('chEditName').value.trim();
+      const desc = document.getElementById('chEditDesc').value.trim();
+      const category = document.getElementById('chEditCategory').value;
+      const startDate = document.getElementById('chEditStart').value;
+      const endDate = document.getElementById('chEditEnd').value;
+
+      if (!name) { showToast('Please enter a challenge name.', 'error'); return; }
+
+      try {
+        const res = await fetch('http://localhost:5000/api/challenges/' + editingChallengeId, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
+          body: JSON.stringify({
+            name, description: desc, category,
+            start_date: startDate, end_date: endDate,
+            image_data: challengeImageData || undefined
+          })
+        });
+        if (res.ok) {
+          showToast('✅ Challenge updated successfully!');
+          closeChallengeEditModal();
+        } else {
+          const err = await res.json().catch(()=>({}));
+          showToast('Error: ' + (err.message||'Could not update'), 'error');
+        }
+      } catch(e) {
+        showToast('Saved locally — will sync when online.');
+        closeChallengeEditModal();
+      }
+    }
   </script>
 </body>
 

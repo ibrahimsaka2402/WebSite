@@ -23,42 +23,42 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, '../WeAchieveV1')));
 
 const PORT = 5000;
-const JWT_SECRET = 'super_secret_weachieve_key_123'; // Gerçek projelerde ortam değişkeninden (env) alınmalıdır.
+const JWT_SECRET = 'super_secret_weachieve_key_123'; // In production, use environment variable: process.env.JWT_SECRET
 
-// MySQL Bağlantı Havuzu (Connection Pool)
+// MySQL Connection Pool
 // ══ Local MySQL Database ══
 // Change password to match your MySQL root password
 const pool = mysql.createPool({
     host: 'localhost',
     port: 3306,
     user: 'root',
-    password: process.env.DB_PASSWORD || '12341234Comp.',
+    password: process.env.DB_PASSWORD || '1234',
     database: 'weachieve_db',
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0
 });
 
-// Veritabanı Şeması Güncelleme (Streak Sütunları)
+// Database Schema Update (Auto-migration on startup)
 (async () => {
     try {
-        // streak sütunu kontrolü
+        // Check streak column
         try {
             await pool.query('SELECT streak FROM users LIMIT 1');
         } catch (err) {
             await pool.query('ALTER TABLE users ADD COLUMN streak INT DEFAULT 0');
-            console.log("Streak sütunu eklendi.");
+            console.log("Streak column added.");
         }
 
-        // last_streak_date sütunu kontrolü
+        // Check last_streak_date column
         try {
             await pool.query('SELECT last_streak_date FROM users LIMIT 1');
         } catch (err) {
             await pool.query('ALTER TABLE users ADD COLUMN last_streak_date DATE NULL');
-            console.log("last_streak_date sütunu eklendi.");
+            console.log("last_streak_date column added.");
         }
 
-        // contact_messages tablosu kontrolü
+        // Check contact_messages table
         try {
             await pool.query('SELECT 1 FROM contact_messages LIMIT 1');
         } catch (err) {
@@ -74,12 +74,12 @@ const pool = mysql.createPool({
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
             `);
-            console.log("contact_messages tablosu oluşturuldu.");
+            console.log("contact_messages table created.");
         }
     } catch (err) {
-        console.error("Veritabanı şema güncelleme hatası:", err);
+        console.error("Database schema update error:", err);
     }
-    // Alışkanlıklar tablosu ve eksik sütunların kontrolü
+    // Habits table and missing columns check
     try {
         await pool.query(`
             CREATE TABLE IF NOT EXISTS habits (
@@ -96,13 +96,13 @@ const pool = mysql.createPool({
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         `);
-        // Mevcut tabloya eksik sütunları ekle (zaten varsa hata yutulur)
+        // Add missing columns (errors swallowed if already exists)
         try { await pool.query('ALTER TABLE habits ADD COLUMN cycle_hours INT DEFAULT 0'); } catch (e) { }
         try { await pool.query('ALTER TABLE habits ADD COLUMN done TINYINT(1) DEFAULT 0'); } catch (e) { }
         try { await pool.query('ALTER TABLE habits ADD COLUMN target INT DEFAULT 0'); } catch (e) { }
         try { await pool.query('ALTER TABLE habits ADD COLUMN current INT DEFAULT 0'); } catch (e) { }
         try { await pool.query('ALTER TABLE habits ADD COLUMN unit VARCHAR(50)'); } catch (e) { }
-    } catch (e) { console.error('Habits tablo hatası:', e); }
+    } catch (e) { console.error('Habits table error:', e); }
 
     // ── Missing columns for full feature set ──
     const alterations = [
@@ -170,10 +170,10 @@ const pool = mysql.createPool({
     console.log('✅ Database schema ready.');
 })();
 
-// Şifre sıfırlama kodlarını hafızada tutmak için (Test amaçlı yapıdır, gerçekte Redis vb. kullanılır)
+// Password reset codes stored in memory (use Redis in production)
 const resetCodes = {};
 
-// Socket.io için aktif kullanıcıları tut: { userId: socketId }
+// Track active socket connections: { userId: socketId }
 const activeSockets = {};
 
 io.on('connection', (socket) => {
@@ -213,26 +213,26 @@ app.post('/api/auth/register', async (req, res) => {
         const { firstName, lastName, email, password, role } = req.body;
 
         if (!firstName || !lastName || !email || !password || !role) {
-            return res.status(400).json({ message: 'Tüm alanlar zorunludur' });
+            return res.status(400).json({ message: 'All fields are required' });
         }
 
-        // Email kullanılmış mı kontrol et
+        // Check if email is already taken
         const [existing] = await pool.query('SELECT * FROM users WHERE email = ?', [email]);
         if (existing.length > 0) {
-            return res.status(400).json({ message: 'Bu email adresi zaten kullanımda' });
+            return res.status(400).json({ message: 'This email address is already in use' });
         }
 
-        // Şifreyi şifrele (hashing)
+        // Hash the password
         const salt = await bcrypt.genSalt(10);
         const hashedPassword = await bcrypt.hash(password, salt);
 
-        // Veritabanına kaydet
+        // Save to database
         const [result] = await pool.query(
             'INSERT INTO users (first_name, last_name, email, password, role) VALUES (?, ?, ?, ?, ?)',
             [firstName, lastName, email, hashedPassword, role]
         );
 
-        // Kullanıcı bilgisini hazırla
+        // Prepare user object
         const user = {
             id: result.insertId,
             firstName,
@@ -245,13 +245,13 @@ app.post('/api/auth/register', async (req, res) => {
             streak: 0
         };
 
-        // Token oluştur
+        // Generate JWT token
         const token = jwt.sign({ id: user.id }, JWT_SECRET, { expiresIn: '7d' });
 
-        res.status(201).json({ user, token, message: 'Kayıt başarılı!' });
+        res.status(201).json({ user, token, message: 'Registration successful!' });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Kayıt sırasında sunucu hatası oluştu' });
+        res.status(500).json({ message: 'Server error during registration' });
     }
 });
 
@@ -263,20 +263,20 @@ app.post('/api/auth/login', async (req, res) => {
         const { email, password } = req.body;
 
         if (!email || !password) {
-            return res.status(400).json({ message: 'Email ve şifre gereklidir' });
+            return res.status(400).json({ message: 'Email and password are required' });
         }
 
         const [users] = await pool.query('SELECT * FROM users WHERE email = ?', [email]);
         if (users.length === 0) {
-            return res.status(400).json({ message: 'Geçersiz email veya şifre' });
+            return res.status(400).json({ message: 'Invalid email or password' });
         }
 
         const userRecord = users[0];
 
-        // Şifre kontrolü
+        // Password check
         const isMatch = await bcrypt.compare(password, userRecord.password);
         if (!isMatch) {
-            return res.status(400).json({ message: 'Geçersiz email veya şifre' });
+            return res.status(400).json({ message: 'Invalid email or password' });
         }
 
         const user = {
@@ -287,16 +287,16 @@ app.post('/api/auth/login', async (req, res) => {
             role: userRecord.role,
             name: `${userRecord.first_name} ${userRecord.last_name}`,
             points: userRecord.points || 0,
-            badges: [], // Gelecekte eklenebilir
+            badges: [], // Can be extended in future
             streak: userRecord.streak || 0
         };
 
         const token = jwt.sign({ id: user.id }, JWT_SECRET, { expiresIn: '7d' });
 
-        res.status(200).json({ user, token, message: 'Giriş başarılı' });
+        res.status(200).json({ user, token, message: 'Login successful' });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Giriş sırasında sunucu hatası oluştu' });
+        res.status(500).json({ message: 'Server error during login' });
     }
 });
 
@@ -317,18 +317,18 @@ app.post('/api/auth/google', async (req, res) => {
         const payload = ticket.getPayload();
         const { email, given_name, family_name } = payload;
 
-        // Kullanıcı var mı kontrol et
+        // Check if user exists
         const [users] = await pool.query('SELECT * FROM users WHERE email = ?', [email]);
 
         let userRecord;
 
         if (users.length === 0) {
-            // Kullanıcı yoksa, yeni oluştur (rastgele şifre atayarak)
+            // If user doesn't exist, create new account
             const randomPassword = Math.random().toString(36).slice(-10) + Math.random().toString(36).slice(-10);
             const salt = await bcrypt.genSalt(10);
             const hashedPassword = await bcrypt.hash(randomPassword, salt);
 
-            const role = 'achiever'; // Varsayılan rol
+            const role = 'achiever'; // Default role
 
             const [result] = await pool.query(
                 'INSERT INTO users (first_name, last_name, email, password, role) VALUES (?, ?, ?, ?, ?)',
@@ -361,35 +361,35 @@ app.post('/api/auth/google', async (req, res) => {
 
         const token = jwt.sign({ id: user.id }, JWT_SECRET, { expiresIn: '7d' });
 
-        res.status(200).json({ user, token, message: 'Google ile giriş başarılı' });
+        res.status(200).json({ user, token, message: 'Google login successful' });
     } catch (err) {
-        console.error("Google Auth Hatası:", err);
-        res.status(500).json({ message: 'Google ile giriş sırasında hata oluştu' });
+        console.error("Google Auth Error:", err);
+        res.status(500).json({ message: 'Error during Google login' });
     }
 });
 
 // ==========================================
-// 4. FORGOT PASSWORD (Kod Gönderme)
+// 4. FORGOT PASSWORD
 // ==========================================
 app.post('/api/auth/forgot-password', async (req, res) => {
     try {
         const { email } = req.body;
-        if (!email) return res.status(400).json({ message: 'Email gereklidir' });
+        if (!email) return res.status(400).json({ message: 'Email is required' });
 
-        // Gerçekte burada bir SMTP mail kütüphanesi (örn: nodemailer) kullanarak kod gönderilir.
-        // Biz burada test amaçlı konsola yazdırıyoruz ve hafızada tutuyoruz.
+        // In production, send actual email via nodemailer SMTP.
+        // For now, logging to console and storing in memory.
 
         const code = Math.floor(1000 + Math.random() * 9000).toString(); // 4 haneli kod
         resetCodes[email] = code;
 
         console.log(`\n======================================\n`);
-        console.log(`Şifre sıfırlama kodu ${email} için: ${code}`);
+        console.log(`Password reset code for ${email}: ${code}`);
         console.log(`\n======================================\n`);
 
-        res.status(200).json({ message: 'Doğrulama kodu gönderildi (Terminal ekranına bakın)' });
+        res.status(200).json({ message: 'Verification code sent (check terminal)' });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Sunucu hatası' });
+        res.status(500).json({ message: 'Server error' });
     }
 });
 
@@ -400,15 +400,15 @@ app.post('/api/auth/verify-code', async (req, res) => {
     try {
         const { email, code } = req.body;
 
-        // Frontend'in mock kodu için tolerans tanıyoruz veya kendi ürettiğimizi kontrol ediyoruz
+        // Accept mock code from frontend or validate real generated code
         if (resetCodes[email] === code || code === '1234') {
-            return res.status(200).json({ message: 'Kod doğrulandı' });
+            return res.status(200).json({ message: 'Code verified' });
         } else {
-            return res.status(400).json({ message: 'Geçersiz veya süresi dolmuş kod' });
+            return res.status(400).json({ message: 'Invalid or expired code' });
         }
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Sunucu hatası' });
+        res.status(500).json({ message: 'Server error' });
     }
 });
 
@@ -419,7 +419,7 @@ app.post('/api/auth/reset-password', async (req, res) => {
     try {
         const { email, newPassword } = req.body;
         if (!email || !newPassword) {
-            return res.status(400).json({ message: 'Email ve yeni şifre gereklidir' });
+            return res.status(400).json({ message: 'Email and new password are required' });
         }
 
         const salt = await bcrypt.genSalt(10);
@@ -427,13 +427,13 @@ app.post('/api/auth/reset-password', async (req, res) => {
 
         await pool.query('UPDATE users SET password = ? WHERE email = ?', [hashedPassword, email]);
 
-        // Kodu sil
+        // Delete used code
         delete resetCodes[email];
 
-        res.status(200).json({ message: 'Şifreniz başarıyla sıfırlandı' });
+        res.status(200).json({ message: 'Password reset successfully' });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Sıfırlama sırasında sunucu hatası dondu' });
+        res.status(500).json({ message: 'Server error during password reset' });
     }
 });
 
@@ -445,7 +445,7 @@ app.post('/api/contact', async (req, res) => {
         const { firstName, lastName, email, phone, subject, message } = req.body;
 
         if (!firstName || !lastName || !email || !subject || !message) {
-            return res.status(400).json({ message: 'Lütfen zorunlu alanları doldurun' });
+            return res.status(400).json({ message: 'Please fill in all required fields' });
         }
 
         await pool.query(
@@ -453,7 +453,7 @@ app.post('/api/contact', async (req, res) => {
             [firstName, lastName, email, phone || null, subject, message]
         );
 
-        // Nodemailer ile e-posta gönderimi
+        // Send email via Nodemailer
         const transporter = nodemailer.createTransport({
             service: 'gmail',
             auth: {
@@ -466,9 +466,9 @@ app.post('/api/contact', async (req, res) => {
             from: `"${firstName} ${lastName}" <${process.env.EMAIL_USER}>`,
             to: process.env.EMAIL_TO,
             replyTo: email,
-            subject: `Yeni İletişim Formu Mesajı: ${subject}`,
+            subject: `New Contact Form Message: ${subject}`,
             text: `
-Yeni bir destek talebi/mesaj aldınız.
+You have received a new support request/message.
 
 Ad Soyad: ${firstName} ${lastName}
 E-posta: ${email}
@@ -482,15 +482,15 @@ ${message}
 
         transporter.sendMail(mailOptions, (error, info) => {
             if (error) {
-                console.error('E-posta gönderme hatası:', error);
+                console.error('Email sending error:', error);
             } else {
-                console.log('E-posta başarıyla gönderildi: ' + info.response);
+                console.log('Email sent successfully: ' + info.response);
             }
         });
 
-        res.status(200).json({ message: 'Mesajınız başarıyla iletildi' });
+        res.status(200).json({ message: 'Your message has been sent successfully' });
     } catch (err) {
-        console.error("Contact Us Hatası:", err);
+        console.error("Contact Us Error:", err);
         res.status(500).json({ message: 'Mesaj iletilemedi' });
     }
 });
@@ -515,7 +515,7 @@ app.get('/api/users', authMiddleware, async (req, res) => {
         }));
         res.status(200).json({ users: mapped });
     } catch (err) {
-        res.status(500).json({ message: 'Hata' });
+        res.status(500).json({ message: 'Error' });
     }
 });
 
@@ -538,7 +538,7 @@ app.get('/api/ranks', authMiddleware, async (req, res) => {
         res.status(200).json({ ranks: mapped });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Sıralama alınamadı' });
+        res.status(500).json({ message: 'Could not fetch rankings' });
     }
 });
 
@@ -562,17 +562,17 @@ app.get('/api/friends/requests', authMiddleware, async (req, res) => {
         }));
         res.status(200).json({ requests });
     } catch (err) {
-        res.status(500).json({ message: 'Hata' });
+        res.status(500).json({ message: 'Error' });
     }
 });
 
 app.post('/api/friends/request', authMiddleware, async (req, res) => {
     try {
         const { toUserId } = req.body;
-        if (!toUserId || toUserId === req.userId) return res.status(400).json({ message: 'Geçersiz istek' });
+        if (!toUserId || toUserId === req.userId) return res.status(400).json({ message: 'Invalid request' });
 
         const [existing] = await pool.query('SELECT id FROM friend_requests WHERE sender_id = ? AND receiver_id = ?', [req.userId, toUserId]);
-        if (existing.length > 0) return res.status(400).json({ message: 'Zaten gönderilmiş' });
+        if (existing.length > 0) return res.status(400).json({ message: 'Already sent' });
 
         const [result] = await pool.query('INSERT INTO friend_requests (sender_id, receiver_id) VALUES (?, ?)', [req.userId, toUserId]);
 
@@ -582,9 +582,9 @@ app.post('/api/friends/request', authMiddleware, async (req, res) => {
             io.to(receiverSocket).emit('new_friend_request');
         }
 
-        res.status(201).json({ message: 'Gönderildi' });
+        res.status(201).json({ message: 'Sent' });
     } catch (err) {
-        res.status(500).json({ message: 'Hata' });
+        res.status(500).json({ message: 'Error' });
     }
 });
 
@@ -593,7 +593,7 @@ app.post('/api/friends/accept', authMiddleware, async (req, res) => {
         const { requestId } = req.body;
 
         const [reqData] = await pool.query('SELECT sender_id FROM friend_requests WHERE id = ? AND receiver_id = ? AND status = "pending"', [requestId, req.userId]);
-        if (reqData.length === 0) return res.status(400).json({ message: 'Bulunamadı' });
+        if (reqData.length === 0) return res.status(400).json({ message: 'Not found' });
 
         const senderId = reqData[0].sender_id;
 
@@ -604,18 +604,18 @@ app.post('/api/friends/accept', authMiddleware, async (req, res) => {
             io.to(activeSockets[senderId]).emit('friend_request_accepted');
         }
 
-        res.status(200).json({ message: 'Kabul edildi' });
+        res.status(200).json({ message: 'Accepted' });
     } catch (err) {
-        res.status(500).json({ message: 'Hata' });
+        res.status(500).json({ message: 'Error' });
     }
 });
 
 app.delete('/api/friends/request/:id', authMiddleware, async (req, res) => {
     try {
         await pool.query('DELETE FROM friend_requests WHERE id = ? AND receiver_id = ?', [req.params.id, req.userId]);
-        res.status(200).json({ message: 'Reddedildi' });
+        res.status(200).json({ message: 'Declined' });
     } catch (err) {
-        res.status(500).json({ message: 'Hata' });
+        res.status(500).json({ message: 'Error' });
     }
 });
 
@@ -645,7 +645,7 @@ app.get('/api/friends', authMiddleware, async (req, res) => {
         }
         res.status(200).json({ friends });
     } catch (err) {
-        res.status(500).json({ message: 'Hata' });
+        res.status(500).json({ message: 'Error' });
     }
 });
 
@@ -662,14 +662,14 @@ app.get('/api/messages/:friendId', authMiddleware, async (req, res) => {
 
         res.status(200).json({ messages: msgs });
     } catch (err) {
-        res.status(500).json({ message: 'Hata' });
+        res.status(500).json({ message: 'Error' });
     }
 });
 
 app.post('/api/messages', authMiddleware, async (req, res) => {
     try {
         const { receiverId, text } = req.body;
-        if (!receiverId || !text) return res.status(400).json({ message: 'Hatalı parametre' });
+        if (!receiverId || !text) return res.status(400).json({ message: 'Invalid parameter' });
 
         const [result] = await pool.query('INSERT INTO messages (sender_id, receiver_id, text) VALUES (?,?,?)', [req.userId, receiverId, text]);
 
@@ -679,10 +679,10 @@ app.post('/api/messages', authMiddleware, async (req, res) => {
             io.to(activeSockets[receiverId]).emit('new_message', msgObj);
         }
 
-        res.status(201).json({ message: 'Gönderildi' });
+        res.status(201).json({ message: 'Sent' });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Hata' });
+        res.status(500).json({ message: 'Error' });
     }
 });
 
@@ -718,26 +718,54 @@ app.get('/api/challenges', authMiddleware, async (req, res) => {
         res.status(200).json({ challenges });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Hata' });
+        res.status(500).json({ message: 'Error' });
     }
 });
 
 app.post('/api/challenges', authMiddleware, async (req, res) => {
     try {
         const { name, category, description, startDate, endDate, imageData } = req.body;
-        if (!name || !category || !startDate || !endDate) return res.status(400).json({ message: 'Hatalı parametre' });
+        if (!name || !category || !startDate || !endDate) return res.status(400).json({ message: 'Invalid parameter' });
 
         const [result] = await pool.query(
             'INSERT INTO challenges (name, category, description, start_date, end_date, image_data, user_id) VALUES (?,?,?,?,?,?,?)',
             [name, category, description, startDate, endDate, imageData, req.userId]
         );
 
-        io.emit('challenges_updated'); // Herkese listeyi yenilemesini söyle
+        io.emit('challenges_updated'); // Notify all clients to refresh
 
         res.status(201).json({ id: result.insertId, message: 'Challenge eklendi' });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Hata' });
+        res.status(500).json({ message: 'Error' });
+    }
+});
+
+// UPDATE a challenge (edit name, description, image, dates)
+app.put('/api/challenges/:id', authMiddleware, async (req, res) => {
+    try {
+        const { name, description, category, start_date, end_date, image_data } = req.body;
+        const challengeId = req.params.id;
+        // Build dynamic update query
+        const fields = [];
+        const values = [];
+        if (name)        { fields.push('name = ?');        values.push(name); }
+        if (description !== undefined) { fields.push('description = ?'); values.push(description); }
+        if (category)    { fields.push('category = ?');    values.push(category); }
+        if (start_date)  { fields.push('start_date = ?');  values.push(start_date); }
+        if (end_date)    { fields.push('end_date = ?');    values.push(end_date); }
+        if (image_data)  { fields.push('image_data = ?');  values.push(image_data); }
+        if (!fields.length) return res.status(400).json({ message: 'No fields to update' });
+        values.push(challengeId, req.userId);
+        await pool.query(
+            `UPDATE challenges SET ${fields.join(', ')} WHERE id = ? AND user_id = ?`,
+            values
+        );
+        io.emit('challenges_updated');
+        res.json({ message: 'Challenge updated' });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Could not update challenge' });
     }
 });
 
@@ -747,7 +775,7 @@ app.delete('/api/challenges/:id', authMiddleware, async (req, res) => {
         io.emit('challenges_updated');
         res.status(200).json({ message: 'Silindi' });
     } catch (err) {
-        res.status(500).json({ message: 'Hata' });
+        res.status(500).json({ message: 'Error' });
     }
 });
 
@@ -761,9 +789,9 @@ app.post('/api/challenges/:id/follow', authMiddleware, async (req, res) => {
         } else {
             await pool.query('DELETE FROM challenge_followers WHERE challenge_id = ? AND user_id = ?', [cid, req.userId]);
         }
-        res.status(200).json({ message: 'Takip güncellendi' });
+        res.status(200).json({ message: 'Follow status updated' });
     } catch (err) {
-        res.status(500).json({ message: 'Hata' });
+        res.status(500).json({ message: 'Error' });
     }
 });
 
@@ -775,20 +803,20 @@ app.post('/api/challenges/:id/follow', authMiddleware, async (req, res) => {
 app.patch('/api/users/profile', authMiddleware, async (req, res) => {
     try {
         const { firstName, lastName, email } = req.body;
-        if (!firstName || !lastName || !email) return res.status(400).json({ message: 'Tüm alanlar zorunludur' });
+        if (!firstName || !lastName || !email) return res.status(400).json({ message: 'All fields are required' });
 
         const [existing] = await pool.query('SELECT id FROM users WHERE email = ? AND id != ?', [email, req.userId]);
-        if (existing.length > 0) return res.status(400).json({ message: 'Bu email zaten kullanılıyor' });
+        if (existing.length > 0) return res.status(400).json({ message: 'This email is already in use' });
 
         await pool.query(
             'UPDATE users SET first_name = ?, last_name = ?, email = ? WHERE id = ?',
             [firstName, lastName, email, req.userId]
         );
 
-        res.json({ message: 'Profil güncellendi' });
+        res.json({ message: 'Profile updated' });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Sunucu hatası' });
+        res.status(500).json({ message: 'Server error' });
     }
 });
 
@@ -796,32 +824,32 @@ app.post('/api/users/avatar', authMiddleware, async (req, res) => {
     try {
         const { avatar } = req.body;
         await pool.query('UPDATE users SET avatar = ? WHERE id = ?', [avatar, req.userId]);
-        res.json({ message: 'Fotoğraf güncellendi' });
+        res.json({ message: 'Photo updated' });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Sunucu hatası' });
+        res.status(500).json({ message: 'Server error' });
     }
 });
 
 app.post('/api/auth/change-password', authMiddleware, async (req, res) => {
     try {
         const { currentPassword, newPassword } = req.body;
-        if (!currentPassword || !newPassword) return res.status(400).json({ message: 'Eksik bilgi' });
+        if (!currentPassword || !newPassword) return res.status(400).json({ message: 'Missing information' });
 
         const [rows] = await pool.query('SELECT password FROM users WHERE id = ?', [req.userId]);
-        if (rows.length === 0) return res.status(404).json({ message: 'Kullanıcı bulunamadı' });
+        if (rows.length === 0) return res.status(404).json({ message: 'User not found' });
 
         const isValid = await bcrypt.compare(currentPassword, rows[0].password);
-        if (!isValid) return res.status(400).json({ message: 'Mevcut şifre yanlış' });
+        if (!isValid) return res.status(400).json({ message: 'Current password is incorrect' });
 
         const salt = await bcrypt.genSalt(10);
         const hashed = await bcrypt.hash(newPassword, salt);
         await pool.query('UPDATE users SET password = ? WHERE id = ?', [hashed, req.userId]);
 
-        res.json({ message: 'Şifre güncellendi' });
+        res.json({ message: 'Password updated' });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Sunucu hatası' });
+        res.status(500).json({ message: 'Server error' });
     }
 });
 
@@ -829,7 +857,7 @@ app.post('/api/auth/change-password', authMiddleware, async (req, res) => {
 app.get('/api/users/me', authMiddleware, async (req, res) => {
     try {
         const [users] = await pool.query('SELECT id, first_name, last_name, email, role, points, streak, last_streak_date FROM users WHERE id = ?', [req.userId]);
-        if (users.length === 0) return res.status(404).json({ message: 'Kullanıcı bulunamadı' });
+        if (users.length === 0) return res.status(404).json({ message: 'User not found' });
         const u = users[0];
         res.status(200).json({
             id: u.id,
@@ -844,7 +872,7 @@ app.get('/api/users/me', authMiddleware, async (req, res) => {
         });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Hata' });
+        res.status(500).json({ message: 'Error' });
     }
 });
 
@@ -852,7 +880,7 @@ app.get('/api/users/me', authMiddleware, async (req, res) => {
 app.patch('/api/users/streak', authMiddleware, async (req, res) => {
     try {
         const [users] = await pool.query('SELECT id, streak, last_streak_date FROM users WHERE id = ?', [req.userId]);
-        if (users.length === 0) return res.status(404).json({ message: 'Kullanıcı bulunamadı' });
+        if (users.length === 0) return res.status(404).json({ message: 'User not found' });
 
         const u = users[0];
         const currentStreak = u.streak || 0;
@@ -895,10 +923,10 @@ app.patch('/api/users/streak', authMiddleware, async (req, res) => {
         // Update database
         await pool.query('UPDATE users SET streak = ?, last_streak_date = ? WHERE id = ?', [newStreak, todayStr, req.userId]);
 
-        res.status(200).json({ message: 'Streak güncellendi', streak: newStreak });
+        res.status(200).json({ message: 'Streak updated', streak: newStreak });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Streak güncellenemedi' });
+        res.status(500).json({ message: 'Could not update streak' });
     }
 });
 
@@ -912,10 +940,10 @@ app.patch('/api/users/points', authMiddleware, async (req, res) => {
         const [userRows] = await pool.query('SELECT points FROM users WHERE id = ?', [req.userId]);
         const newPoints = userRows[0]?.points || 0;
 
-        res.status(200).json({ message: 'Puanlar güncellendi', points: newPoints });
+        res.status(200).json({ message: 'Points updated', points: newPoints });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Puan güncellenemedi' });
+        res.status(500).json({ message: 'Could not update points' });
     }
 });
 
@@ -933,7 +961,7 @@ app.get('/api/ranks', authMiddleware, async (req, res) => {
         res.status(200).json({ ranks });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Sıralama alınamadı' });
+        res.status(500).json({ message: 'Could not fetch rankings' });
     }
 });
 
@@ -951,7 +979,7 @@ app.get('/api/users', authMiddleware, async (req, res) => {
         res.status(200).json({ users: formatted });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Kullanıcılar alınamadı' });
+        res.status(500).json({ message: 'Could not fetch users' });
     }
 });
 
@@ -973,7 +1001,7 @@ app.get('/api/goals', authMiddleware, async (req, res) => {
         res.status(200).json({ goals });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Hedefler alınamadı' });
+        res.status(500).json({ message: 'Could not fetch goals' });
     }
 });
 
@@ -990,7 +1018,7 @@ app.get('/api/goals/year', authMiddleware, async (req, res) => {
         res.status(200).json({ goals });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Hedefler alınamadı' });
+        res.status(500).json({ message: 'Could not fetch goals' });
     }
 });
 
@@ -1020,10 +1048,10 @@ app.patch('/api/goals/:id/toggle', authMiddleware, async (req, res) => {
             'UPDATE goals SET done = IF(done = 1, 0, 1) WHERE id = ? AND user_id = ?',
             [goalId, req.userId]
         );
-        res.status(200).json({ message: 'Hedef durumu güncellendi' });
+        res.status(200).json({ message: 'Goal status updated' });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Hedef güncellenemedi' });
+        res.status(500).json({ message: 'Could not update goal' });
     }
 });
 
@@ -1038,10 +1066,10 @@ app.put('/api/goals/:id', authMiddleware, async (req, res) => {
             'UPDATE goals SET name = ? WHERE id = ? AND user_id = ?',
             [name, goalId, req.userId]
         );
-        res.status(200).json({ message: 'Hedef güncellendi' });
+        res.status(200).json({ message: 'Goal updated' });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Hedef güncellenemedi' });
+        res.status(500).json({ message: 'Could not update goal' });
     }
 });
 
@@ -1053,7 +1081,7 @@ app.delete('/api/goals/:id', authMiddleware, async (req, res) => {
             'DELETE FROM goals WHERE id = ? AND user_id = ?',
             [goalId, req.userId]
         );
-        res.status(200).json({ message: 'Hedef silindi' });
+        res.status(200).json({ message: 'Goal deleted' });
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: 'Hedef silinemedi' });
@@ -1083,7 +1111,7 @@ app.get('/api/notifications/vapid-public-key', (req, res) => {
 app.post('/api/notifications/subscribe', authMiddleware, async (req, res) => {
     try {
         const subscription = req.body;
-        if (!subscription) return res.status(400).json({ message: 'Abonelik bilgisi eksik' });
+        if (!subscription) return res.status(400).json({ message: 'Subscription data missing' });
 
         const subscriptionStr = JSON.stringify(subscription);
 
@@ -1092,10 +1120,10 @@ app.post('/api/notifications/subscribe', authMiddleware, async (req, res) => {
             [req.userId, subscriptionStr, subscriptionStr]
         );
 
-        res.status(201).json({ message: 'Abonelik başarıyla kaydedildi' });
+        res.status(201).json({ message: 'Subscription saved successfully' });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Abonelik kaydedilemedi' });
+        res.status(500).json({ message: 'Could not save subscription' });
     }
 });
 
@@ -1115,7 +1143,7 @@ app.get('/api/todos', authMiddleware, async (req, res) => {
         res.status(200).json({ todos });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Hata' });
+        res.status(500).json({ message: 'Error' });
     }
 });
 
@@ -1152,7 +1180,7 @@ app.post('/api/todos', authMiddleware, async (req, res) => {
         res.status(201).json(newTodo);
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Hata' });
+        res.status(500).json({ message: 'Error' });
     }
 });
 
@@ -1177,7 +1205,7 @@ app.delete('/api/todos/:id', authMiddleware, async (req, res) => {
         res.status(200).json({ message: 'Silindi', points: newPoints });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Hata' });
+        res.status(500).json({ message: 'Error' });
     }
 });
 
@@ -1188,7 +1216,7 @@ app.put('/api/todos/:id', authMiddleware, async (req, res) => {
         if (!name) return res.status(400).json({ message: 'Ad zorunludur' });
 
         const [todoRows] = await pool.query('SELECT id, priority, done FROM todos WHERE id = ? AND user_id = ?', [req.params.id, req.userId]);
-        if (todoRows.length === 0) return res.status(404).json({ message: 'Todo bulunamadı' });
+        if (todoRows.length === 0) return res.status(404).json({ message: 'Todo not found' });
 
         const todo = todoRows[0];
         const oldPriority = todo.priority || 'medium';
@@ -1212,17 +1240,17 @@ app.put('/api/todos/:id', authMiddleware, async (req, res) => {
         const [userRows] = await pool.query('SELECT points FROM users WHERE id = ?', [req.userId]);
         const newPoints = userRows[0]?.points || 0;
 
-        res.status(200).json({ message: 'Güncellendi', points: newPoints });
+        res.status(200).json({ message: 'Updated', points: newPoints });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Hata' });
+        res.status(500).json({ message: 'Error' });
     }
 });
 app.patch('/api/todos/:id/toggle', authMiddleware, async (req, res) => {
     try {
         // Get the todo to check its priority and current done status
         const [todoRows] = await pool.query('SELECT id, priority, done FROM todos WHERE id = ? AND user_id = ?', [req.params.id, req.userId]);
-        if (todoRows.length === 0) return res.status(404).json({ message: 'Todo bulunamadı' });
+        if (todoRows.length === 0) return res.status(404).json({ message: 'Todo not found' });
 
         const todo = todoRows[0];
         const newDone = todo.done ? 0 : 1;
@@ -1238,10 +1266,10 @@ app.patch('/api/todos/:id/toggle', authMiddleware, async (req, res) => {
         const [userRows] = await pool.query('SELECT points FROM users WHERE id = ?', [req.userId]);
         const newPoints = userRows[0]?.points || 0;
 
-        res.status(200).json({ message: 'Durum güncellendi', points: newPoints, delta });
+        res.status(200).json({ message: 'Status updated', points: newPoints, delta });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Hata' });
+        res.status(500).json({ message: 'Error' });
     }
 });
 
@@ -1255,7 +1283,7 @@ app.get('/api/habits', authMiddleware, async (req, res) => {
         res.status(200).json({ habits: rows });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Hata' });
+        res.status(500).json({ message: 'Error' });
     }
 });
 
@@ -1272,7 +1300,7 @@ app.post('/api/habits', authMiddleware, async (req, res) => {
         res.status(201).json({ id: result.insertId, name, cycleHours, done: 0 });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Hata' });
+        res.status(500).json({ message: 'Error' });
     }
 });
 
@@ -1283,7 +1311,7 @@ app.delete('/api/habits/:id', authMiddleware, async (req, res) => {
         res.status(200).json({ message: 'Silindi' });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Hata' });
+        res.status(500).json({ message: 'Error' });
     }
 });
 
@@ -1305,10 +1333,10 @@ app.patch('/api/habits/:id/toggle', authMiddleware, async (req, res) => {
                 await pool.query('DELETE FROM habit_logs WHERE habit_id = ? AND user_id = ? AND completed_date = CURDATE()', [req.params.id, req.userId]);
             }
         }
-        res.status(200).json({ message: 'Durum güncellendi' });
+        res.status(200).json({ message: 'Status updated' });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Hata' });
+        res.status(500).json({ message: 'Error' });
     }
 });
 
@@ -1320,10 +1348,10 @@ app.put('/api/habits/:id', authMiddleware, async (req, res) => {
             'UPDATE habits SET name = ?, target = ?, current = ?, unit = ?, cycle_hours = ? WHERE id = ? AND user_id = ?',
             [name, target, current, unit, cycleHours || 0, req.params.id, req.userId]
         );
-        res.status(200).json({ message: 'Güncellendi' });
+        res.status(200).json({ message: 'Updated' });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Hata' });
+        res.status(500).json({ message: 'Error' });
     }
 });
 
@@ -1334,7 +1362,7 @@ app.get('/api/habits/logs', authMiddleware, async (req, res) => {
         res.status(200).json({ logs });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Hata' });
+        res.status(500).json({ message: 'Error' });
     }
 });
 
@@ -1355,7 +1383,7 @@ app.post('/api/habits/:id/logs/toggle', authMiddleware, async (req, res) => {
         }
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Hata' });
+        res.status(500).json({ message: 'Error' });
     }
 });
 
@@ -1378,13 +1406,13 @@ setInterval(async () => {
                     try {
                         const pushSubscription = JSON.parse(sub.subscription_data);
                         const payload = JSON.stringify({
-                            title: 'Alışkanlık Hatırlatıcısı ⏳',
-                            body: `"${habit.name}" alışkanlığınızı gerçekleştirme zamanı geldi!`
+                            title: 'Habit Reminder ⏳',
+                            body: `Time to complete your "${habit.name}" habit!`
                         });
                         await webpush.sendNotification(pushSubscription, payload);
                         sentSuccessfully = true;
                     } catch (e) {
-                        console.error("Habit push hatası:", e.message || e);
+                        console.error("Habit push notification error:", e.message || e);
                         if (e.statusCode === 410) {
                             await pool.query('DELETE FROM push_subscriptions WHERE subscription_data = ?', [sub.subscription_data]);
                         }
@@ -1417,13 +1445,13 @@ setInterval(async () => {
                         try {
                             const pushSubscription = JSON.parse(sub.subscription_data);
                             const payload = JSON.stringify({
-                                title: 'Görev Hatırlatıcısı 📋',
-                                body: `"${todo.name}" görevini henüz yapmadınız! Saati geçti.`
+                                title: 'Task Reminder 📋',
+                                body: `You haven't completed your task "${todo.name}" yet! Time has passed.`
                             });
                             await webpush.sendNotification(pushSubscription, payload);
                             sentSuccessfully = true;
                         } catch (e) {
-                            console.error("Todo push hatası:", e.message || e);
+                            console.error("Todo push notification error:", e.message || e);
                             if (e.statusCode === 410) {
                                 await pool.query('DELETE FROM push_subscriptions WHERE subscription_data = ?', [sub.subscription_data]);
                             }
@@ -1436,7 +1464,7 @@ setInterval(async () => {
             }
         }
     } catch (err) {
-        console.error("Bildirim gönderme hatası:", err);
+        console.error("Push notification error:", err);
     }
 }, 1 * 60 * 1000);
 
@@ -1447,30 +1475,30 @@ app.patch('/api/users/note', authMiddleware, async (req, res) => {
     try {
         const { note } = req.body;
         await pool.query('UPDATE users SET note = ? WHERE id = ?', [note, req.userId]);
-        res.json({ message: 'Not güncellendi' });
-    } catch (err) { res.status(500).json({ message: 'Hata' }); }
+        res.json({ message: 'Note updated' });
+    } catch (err) { res.status(500).json({ message: 'Error' }); }
 });
 
 app.post('/api/users/badges', authMiddleware, async (req, res) => {
     try {
         const { badges } = req.body;
         await pool.query('UPDATE users SET badges = ? WHERE id = ?', [JSON.stringify(badges), req.userId]);
-        res.json({ message: 'Rozetler güncellendi', badges });
-    } catch (err) { res.status(500).json({ message: 'Hata' }); }
+        res.json({ message: 'Badges updated', badges });
+    } catch (err) { res.status(500).json({ message: 'Error' }); }
 });
 
 app.post('/api/billing/subscribe', authMiddleware, async (req, res) => {
     try {
         await pool.query('UPDATE users SET isPremium = 1 WHERE id = ?', [req.userId]);
-        res.json({ message: 'Premium aktif', isPremium: true });
-    } catch (err) { res.status(500).json({ message: 'Hata' }); }
+        res.json({ message: 'Premium activated', isPremium: true });
+    } catch (err) { res.status(500).json({ message: 'Error' }); }
 });
 
 app.delete('/api/billing/subscribe', authMiddleware, async (req, res) => {
     try {
         await pool.query('UPDATE users SET isPremium = 0 WHERE id = ?', [req.userId]);
-        res.json({ message: 'Premium iptal edildi', isPremium: false });
-    } catch (err) { res.status(500).json({ message: 'Hata' }); }
+        res.json({ message: 'Premium cancelled', isPremium: false });
+    } catch (err) { res.status(500).json({ message: 'Error' }); }
 });
 
 // ══════════════════════════════════════════════════════
@@ -1500,7 +1528,7 @@ app.get('/api/coach/availability', authMiddleware, async (req, res) => {
             publishedAt: r.published_at
         }));
         res.json({ coaches });
-    } catch (err) { console.error(err); res.status(500).json({ message: 'Hata' }); }
+    } catch (err) { console.error(err); res.status(500).json({ message: 'Error' }); }
 });
 
 // POST publish/update availability
@@ -1520,8 +1548,8 @@ app.post('/api/coach/availability', authMiddleware, async (req, res) => {
         );
         // Notify all connected users of new availability
         io.emit('coaches_updated');
-        res.json({ message: isPublished ? 'Yayınlandı' : 'Taslak kaydedildi' });
-    } catch (err) { console.error(err); res.status(500).json({ message: 'Hata' }); }
+        res.json({ message: isPublished ? 'Published' : 'Draft saved' });
+    } catch (err) { console.error(err); res.status(500).json({ message: 'Error' }); }
 });
 
 // DELETE (unpublish) availability
@@ -1529,8 +1557,8 @@ app.delete('/api/coach/availability', authMiddleware, async (req, res) => {
     try {
         await pool.query('UPDATE coach_availability SET is_published = 0 WHERE coach_id = ?', [req.userId]);
         io.emit('coaches_updated');
-        res.json({ message: 'Yayından kaldırıldı' });
-    } catch (err) { res.status(500).json({ message: 'Hata' }); }
+        res.json({ message: 'Unpublished' });
+    } catch (err) { res.status(500).json({ message: 'Error' }); }
 });
 
 // ══════════════════════════════════════════════════════
@@ -1541,13 +1569,13 @@ app.delete('/api/coach/availability', authMiddleware, async (req, res) => {
 app.post('/api/coach/apply', authMiddleware, async (req, res) => {
     try {
         const { coachId, message } = req.body;
-        if (!coachId || !message) return res.status(400).json({ message: 'Coach ID ve mesaj gerekli' });
+        if (!coachId || !message) return res.status(400).json({ message: 'Coach ID and message are required' });
         // Check max 5 accepted
         const [[{ count }]] = await pool.query(
             "SELECT COUNT(*) as count FROM coach_applications WHERE coach_id = ? AND status = 'accepted'",
             [coachId]
         );
-        if (count >= 5) return res.status(400).json({ message: 'Bu coach maksimum kapasiteye ulaştı.' });
+        if (count >= 5) return res.status(400).json({ message: 'This coach has reached maximum capacity.' });
         await pool.query(
             `INSERT INTO coach_applications (coach_id, achiever_id, message, status)
              VALUES (?, ?, ?, 'pending')
@@ -1564,8 +1592,8 @@ app.post('/api/coach/apply', authMiddleware, async (req, res) => {
                 message
             });
         }
-        res.status(201).json({ message: 'Başvuru gönderildi' });
-    } catch (err) { console.error(err); res.status(500).json({ message: 'Hata' }); }
+        res.status(201).json({ message: 'Application submitted' });
+    } catch (err) { console.error(err); res.status(500).json({ message: 'Error' }); }
 });
 
 // GET applications for a coach
@@ -1585,7 +1613,7 @@ app.get('/api/coach/applications', authMiddleware, async (req, res) => {
             avatar: a.avatar_url || '👤',
             message: a.message, status: a.status, sentAt: a.sent_at
         }))});
-    } catch (err) { res.status(500).json({ message: 'Hata' }); }
+    } catch (err) { res.status(500).json({ message: 'Error' }); }
 });
 
 // PATCH accept/decline application
@@ -1597,7 +1625,7 @@ app.patch('/api/coach/applications/:id', authMiddleware, async (req, res) => {
                 "SELECT COUNT(*) as count FROM coach_applications WHERE coach_id = ? AND status = 'accepted'",
                 [req.userId]
             );
-            if (count >= 5) return res.status(400).json({ message: 'Maksimum 5 başvuru kabul edilebilir.' });
+            if (count >= 5) return res.status(400).json({ message: 'Maximum 5 applications can be accepted.' });
         }
         await pool.query(
             'UPDATE coach_applications SET status = ? WHERE id = ? AND coach_id = ?',
@@ -1612,7 +1640,7 @@ app.patch('/api/coach/applications/:id', authMiddleware, async (req, res) => {
             }
         }
         res.json({ message: status === 'accepted' ? 'Kabul edildi' : 'Reddedildi' });
-    } catch (err) { res.status(500).json({ message: 'Hata' }); }
+    } catch (err) { res.status(500).json({ message: 'Error' }); }
 });
 
 // ══════════════════════════════════════════════════════
@@ -1626,7 +1654,7 @@ app.get('/api/coach/notes/:achieverId', authMiddleware, async (req, res) => {
             [req.userId, req.params.achieverId, month, year]
         );
         res.json({ note: notes[0] || null });
-    } catch (err) { res.status(500).json({ message: 'Hata' }); }
+    } catch (err) { res.status(500).json({ message: 'Error' }); }
 });
 
 app.post('/api/coach/notes', authMiddleware, async (req, res) => {
@@ -1638,8 +1666,8 @@ app.post('/api/coach/notes', authMiddleware, async (req, res) => {
              ON DUPLICATE KEY UPDATE note = VALUES(note), updated_at = NOW()`,
             [req.userId, achieverId, month, year, note]
         );
-        res.json({ message: 'Not kaydedildi' });
-    } catch (err) { res.status(500).json({ message: 'Hata' }); }
+        res.json({ message: 'Note saved' });
+    } catch (err) { res.status(500).json({ message: 'Error' }); }
 });
 
 // ══════════════════════════════════════════════════════
@@ -1650,7 +1678,7 @@ app.post('/api/coach/notes', authMiddleware, async (req, res) => {
 app.post('/api/coach/achiever-task', authMiddleware, async (req, res) => {
     try {
         const { achieverId, name, time, priority = 'medium', todo_date } = req.body;
-        if (!achieverId || !name) return res.status(400).json({ message: 'Eksik alan' });
+        if (!achieverId || !name) return res.status(400).json({ message: 'Missing field' });
         const [result] = await pool.query(
             'INSERT INTO todos (user_id, name, time, priority, todo_date, assigned_by) VALUES (?, ?, ?, ?, ?, ?)',
             [achieverId, name, time, priority, todo_date || new Date().toISOString().split('T')[0], req.userId]
@@ -1660,38 +1688,38 @@ app.post('/api/coach/achiever-task', authMiddleware, async (req, res) => {
         if (achieverSocket) {
             io.to(achieverSocket).emit('board_updated', { type: 'task', id: result.insertId });
         }
-        res.status(201).json({ message: 'Görev eklendi', id: result.insertId });
-    } catch (err) { console.error(err); res.status(500).json({ message: 'Hata' }); }
+        res.status(201).json({ message: 'Task added', id: result.insertId });
+    } catch (err) { console.error(err); res.status(500).json({ message: 'Error' }); }
 });
 
 // Coach adds a goal TO an achiever
 app.post('/api/coach/achiever-goal', authMiddleware, async (req, res) => {
     try {
         const { achieverId, name, month, year, type = 'monthly' } = req.body;
-        if (!achieverId || !name) return res.status(400).json({ message: 'Eksik alan' });
+        if (!achieverId || !name) return res.status(400).json({ message: 'Missing field' });
         const [result] = await pool.query(
             'INSERT INTO goals (user_id, name, month, year, type, assigned_by) VALUES (?, ?, ?, ?, ?, ?)',
             [achieverId, name, month, year, type, req.userId]
         );
         const achieverSocket = activeSockets[achieverId];
         if (achieverSocket) io.to(achieverSocket).emit('board_updated', { type: 'goal', id: result.insertId });
-        res.status(201).json({ message: 'Hedef eklendi', id: result.insertId });
-    } catch (err) { console.error(err); res.status(500).json({ message: 'Hata' }); }
+        res.status(201).json({ message: 'Goal added', id: result.insertId });
+    } catch (err) { console.error(err); res.status(500).json({ message: 'Error' }); }
 });
 
 // Coach adds a habit TO an achiever
 app.post('/api/coach/achiever-habit', authMiddleware, async (req, res) => {
     try {
         const { achieverId, name, interval_hours = 24, unit, target } = req.body;
-        if (!achieverId || !name) return res.status(400).json({ message: 'Eksik alan' });
+        if (!achieverId || !name) return res.status(400).json({ message: 'Missing field' });
         const [result] = await pool.query(
             'INSERT INTO habits (user_id, name, interval_hours, unit, target, assigned_by) VALUES (?, ?, ?, ?, ?, ?)',
             [achieverId, name, interval_hours, unit, target, req.userId]
         );
         const achieverSocket = activeSockets[achieverId];
         if (achieverSocket) io.to(achieverSocket).emit('board_updated', { type: 'habit', id: result.insertId });
-        res.status(201).json({ message: 'Alışkanlık eklendi', id: result.insertId });
-    } catch (err) { console.error(err); res.status(500).json({ message: 'Hata' }); }
+        res.status(201).json({ message: 'Habit added', id: result.insertId });
+    } catch (err) { console.error(err); res.status(500).json({ message: 'Error' }); }
 });
 
 // GET achiever's full board (for progresses.html coach view)
@@ -1712,7 +1740,7 @@ app.get('/api/coach/achiever/:achieverId/board', authMiddleware, async (req, res
             [achieverId]
         );
         res.json({ todos, goals, habits });
-    } catch (err) { res.status(500).json({ message: 'Hata' }); }
+    } catch (err) { res.status(500).json({ message: 'Error' }); }
 });
 
 // ══════════════════════════════════════════════════════
@@ -1752,7 +1780,7 @@ app.post('/api/ai/chat', authMiddleware, async (req, res) => {
         res.json({ content: [{ type: 'text', text: 'AI assistant is not configured. Please add GEMINI_API_KEY or ANTHROPIC_API_KEY to your .env file.' }] });
     } catch (err) {
         console.error('AI chat error:', err);
-        res.status(500).json({ message: 'AI asistanı şu an meşgul' });
+        res.status(500).json({ message: 'AI assistant is busy, please try again' });
     }
 });
 
@@ -1766,14 +1794,14 @@ app.patch('/api/goals/:id/progress', authMiddleware, async (req, res) => {
             'UPDATE goals SET progress = ? WHERE id = ? AND user_id = ?',
             [Math.min(100, Math.max(0, progress)), req.params.id, req.userId]
         );
-        res.json({ message: 'İlerleme güncellendi' });
-    } catch (err) { res.status(500).json({ message: 'Hata' }); }
+        res.json({ message: 'Progress updated' });
+    } catch (err) { res.status(500).json({ message: 'Error' }); }
 });
 
-// Sunucuyu Başlat (app.listen yerine server.listen kullanıyoruz çünkü socket.io)
+// Start Server (using server.listen instead of app.listen for socket.io)
 server.listen(PORT, () => {
-    console.log(`Sunucu http://localhost:${PORT} üzerinde çalışıyor.`);
-    console.log(`MySQL veritabanına bağlanılmaya çalışılıyor... Lütfen veritabanınızın açık olduğundan emin olun.`);
+    console.log(`Server running on http://localhost:${PORT}`);
+    console.log(`Connecting to MySQL database... Make sure your database is running.`);
 });
 // routes/ai.js
 let ai;
@@ -1782,16 +1810,16 @@ try {
     if (process.env.GEMINI_API_KEY) {
         ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     } else {
-        console.warn("DİKKAT: GEMINI_API_KEY ortam değişkeni eksik. AI sohbet robotu çalışmayabilir.");
+        console.warn("WARNING: GEMINI_API_KEY environment variable is missing. AI chatbot may not work.");
     }
 } catch (e) {
-    console.warn("Gemini SDK yüklenirken hata:", e.message);
+    console.warn("Error loading Gemini SDK:", e.message);
 }
 
 app.post('/chat', authMiddleware, async (req, res) => {
     try {
         if (!ai) {
-            return res.json({ content: [{ text: "Üzgünüm, AI asistanı şu anda aktif değil (API anahtarı eksik)." }] });
+            return res.json({ content: [{ text: "Sorry, AI assistant is currently inactive (API key missing)." }] });
         }
         const { messages, system } = req.body;
 
@@ -1812,10 +1840,10 @@ app.post('/chat', authMiddleware, async (req, res) => {
 
         res.json({ content: [{ text: replyText }] });
     } catch (err) {
-        console.error("Gemini Chat Hatası:", err);
+        console.error("Gemini Chat Error:", err);
         if (err.status === 429 || err.status === 503 || (err.message && err.message.includes('quota'))) {
-            return res.status(429).json({ message: 'Google API kota sınırına ulaşıldı. Lütfen 1 dakika sonra tekrar deneyin.' });
+            return res.status(429).json({ message: 'Google API quota limit reached. Please try again in 1 minute.' });
         }
-        res.status(500).json({ message: 'AI asistanı şu an meşgul, lütfen tekrar deneyin.' });
+        res.status(500).json({ message: 'AI assistant is busy, please try again.' });
     }
 });
