@@ -229,6 +229,24 @@ body{background:var(--surface);}
     </div>
   </div>
 
+  <!-- NOTIFICATIONS -->
+  <div class="settings-section">
+    <div class="section-header">
+      <div class="icon">🔔</div>
+      <div><h3>Notifications</h3><p>Manage how you receive alerts and reminders</p></div>
+    </div>
+    <div class="section-body">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <div style="flex:1;padding-right:1rem;">
+          <h4 style="font-family:var(--font);font-size:.9rem;font-weight:700;margin-bottom:.2rem;">Browser Push Reminders</h4>
+          <p style="font-size:.78rem;color:var(--text-muted);margin:0;">Receive real-time alerts for habits and tasks on this device.</p>
+        </div>
+        <button id="pushNotifBtn" class="btn btn-outline btn-sm" onclick="handlePushToggle()">Enable</button>
+      </div>
+      <p id="pushStatusMsg" style="font-size:.72rem;color:var(--text-muted);margin-top:.6rem;display:none;"></p>
+    </div>
+  </div>
+
   <!-- PREMIUM -->
   <div class="settings-section">
     <div class="section-header">
@@ -597,7 +615,51 @@ async function logout(){
   } catch(e){ clearAuth(); window.location.href='login.html'; }
 }
 
+async function handlePushToggle() {
+  const btn = document.getElementById('pushNotifBtn');
+  const msg = document.getElementById('pushStatusMsg');
+  
+  btn.disabled = true;
+  btn.textContent = 'Processing...';
+
+  const success = await subscribeToPushNotifications();
+  
+  if (success) {
+    btn.textContent = '✅ Enabled';
+    btn.className = 'btn btn-dark btn-sm';
+    msg.textContent = 'Notifications are active on this browser.';
+    msg.style.display = 'block';
+    showToast('Push notifications enabled successfully!');
+  } else {
+    btn.disabled = false;
+    btn.textContent = 'Enable';
+    showToast('Failed to enable notifications. Please check browser permissions.', 'error');
+  }
+}
+
+async function updatePushStatus() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    const btn = document.getElementById('pushNotifBtn');
+    btn.disabled = true;
+    btn.textContent = 'Not Supported';
+    return;
+  }
+
+  const registration = await navigator.serviceWorker.ready;
+  const subscription = await registration.pushManager.getSubscription();
+  const btn = document.getElementById('pushNotifBtn');
+  const msg = document.getElementById('pushStatusMsg');
+
+  if (subscription) {
+    btn.textContent = '✅ Enabled';
+    btn.className = 'btn btn-dark btn-sm';
+    msg.textContent = 'Notifications are active on this browser.';
+    msg.style.display = 'block';
+  }
+}
+
 initSettings();
+updatePushStatus();
 </script>
 </body>
 </html>

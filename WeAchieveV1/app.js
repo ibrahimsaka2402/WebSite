@@ -184,9 +184,54 @@ function sendBrowserNotification(title, body) {
   // If "denied", toast above is already shown
 }
 
-// Automatically initialize socket connection if user is logged in
+// ── Push Notifications ──
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/\-/g, '+').replace(/_/g, '/');
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+async function subscribeToPushNotifications() {
+  if (!('serviceWorker' in navigator)) return;
+  if (!('PushManager' in window)) return;
+
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    
+    // Get VAPID public key
+    const { publicKey } = await apiCall('GET', '/notifications/vapid-public-key');
+    const applicationServerKey = urlBase64ToUint8Array(publicKey);
+
+    const subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: applicationServerKey
+    });
+
+    // Save subscription to backend
+    await apiCall('POST', '/notifications/subscribe', subscription);
+    console.log('✅ Push notification subscription successful');
+    return true;
+  } catch (err) {
+    console.error('❌ Push notification subscription failed:', err);
+    return false;
+  }
+}
+
+// Automatically initialize socket connection and register service worker if user is logged in
 window.addEventListener('DOMContentLoaded', () => {
   if (typeof io !== 'undefined') {
     initGlobalSocket();
+  }
+
+  // Register Service Worker
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js')
+      .then(reg => console.log('✅ Service Worker registered', reg.scope))
+      .catch(err => console.error('❌ Service Worker registration failed', err));
   }
 });

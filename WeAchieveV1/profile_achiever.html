@@ -1379,6 +1379,15 @@
         </div>
       </div>
 
+      <!-- NOTIFICATIONS -->
+      <div class="notes-card" style="padding:.85rem;">
+        <h4 style="font-family:var(--font);font-size:.85rem;font-weight:700;margin-bottom:.6rem;">Notifications</h4>
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <span style="font-size:.78rem;color:var(--text-muted);">Browser Alerts</span>
+          <button id="pushNotifBtn" class="btn btn-outline btn-xs" onclick="handlePushToggle()">Enable</button>
+        </div>
+      </div>
+
       <!-- COACH MINI CARD -->
       <div class="notes-card" style="padding:.85rem;">
         <h4 style="font-family:var(--font);font-size:.85rem;font-weight:700;margin-bottom:.6rem;">My Coach</h4>
@@ -2352,7 +2361,41 @@
       if (el) el.textContent = parts.join('  ') || '—';
     }
 
-    checkDayReset(); initProfile(); renderCal(); loadCoach(); loadAll(); updateDateLabel();
+    checkDayReset(); initProfile(); renderCal(); loadCoach(); loadAll(); updateDateLabel(); updatePushStatus();
+
+    async function handlePushToggle() {
+      const btn = document.getElementById('pushNotifBtn');
+      if (!btn) return;
+      btn.disabled = true;
+      btn.textContent = '...';
+
+      const success = await subscribeToPushNotifications();
+      if (success) {
+        btn.textContent = '✅';
+        btn.className = 'btn btn-dark btn-xs';
+        showToast('Push notifications enabled!');
+      } else {
+        btn.disabled = false;
+        btn.textContent = 'Enable';
+      }
+    }
+
+    async function updatePushStatus() {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+        const btn = document.getElementById('pushNotifBtn');
+        if (btn) btn.style.display = 'none';
+        return;
+      }
+      const registration = await navigator.serviceWorker.ready;
+      const subscription = await registration.pushManager.getSubscription();
+      if (subscription) {
+        const btn = document.getElementById('pushNotifBtn');
+        if (btn) {
+          btn.textContent = '✅';
+          btn.className = 'btn btn-dark btn-xs';
+        }
+      }
+    }
 
     // Browser Notification Setup 
     // Ask immediately - modern browsers allow this on page load
