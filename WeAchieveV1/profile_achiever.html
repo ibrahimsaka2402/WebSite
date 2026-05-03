@@ -2606,7 +2606,7 @@
 
     // ══════════════════════════════════════════════════════════
     // WeAchieve AI ASSISTANT
-    // Uses Claude claude-sonnet-4-20250514 (Anthropic API) via direct fetch
+    // Uses Gemini AI via backend proxy at POST /api/ai/chat
     // The API call is made directly from the browser using the
     // Anthropic API — this requires the ANTHROPIC_API_KEY to be
     // available. For your Node.js backend, proxy this through
@@ -2727,47 +2727,53 @@ ${boardContext}
 
 Your job:
 1. Listen to the user's goal with empathy and encouragement
-2. Give practical, specific advice (knowledge, tips, resources, experiences)
-3. When the user wants a plan, generate a structured JSON plan
+2. Give practical, specific advice and ask clarifying questions
+3. When ready, generate a detailed multi-day structured JSON plan
 
-When generating a plan, respond with ONLY valid JSON in this exact format (no markdown, no extra text):
+When generating a plan, respond with ONLY valid JSON (no markdown, no extra text):
 {
   "type": "plan",
   "summary": "Brief description of the plan",
-  "dailyTodos": [
-    {"name": "Task name", "priority": "high|medium|low", "time": "HH:MM or empty"}
+  "durationDays": 30,
+  "challengeName": "Short challenge title e.g. HSK 1 Mastery Challenge",
+  "challengeCategory": "Education",
+  "scheduledTasks": [
+    {
+      "dayOffset": 0,
+      "name": "Task name for this specific day",
+      "priority": "high|medium|low",
+      "time": "HH:MM or empty",
+      "description": "Brief reason or tip for this task"
+    }
   ],
-  "weeklyGoals": [
-    {"name": "Weekly goal name"}
-  ],
-  "monthlyGoals": [
-    {"name": "Monthly goal name"}
-  ],
-  "habits": [
-    {"name": "Habit name", "target": 1, "unit": "unit or empty"}
-  ],
-  "advice": "Short motivating message about this plan"
+  "weeklyGoals": [{"name": "Weekly goal name"}],
+  "monthlyGoals": [{"name": "Monthly goal name"}],
+  "habits": [{"name": "Habit name", "target": 1, "unit": "times per day"}],
+  "advice": "Short motivating message"
 }
 
-For regular conversation (not a plan), respond naturally as a supportive coach in 2-4 sentences. Be warm, specific, and actionable.
-Ask clarifying questions to understand the goal better before generating a plan.
-When the user seems ready for a plan, mention you can create one — but wait for them to confirm.`;
+Rules for scheduledTasks:
+- dayOffset 0 = today, 1 = tomorrow, 7 = one week from now etc.
+- Spread tasks logically across the plan duration (not all on day 0)
+- Group related tasks by phase (e.g. days 0-7: foundation, 8-14: practice, 15-21: review)
+- Maximum 3 tasks per day
+- For a 30-day plan include tasks for approximately every 2-3 days (10-15 total tasks)
+- Make each task specific and actionable
 
-      // Try Anthropic API directly (works when served from localhost:5000)
-      // For production: proxy through your Node.js backend at POST /api/ai/chat
-      const response = await fetch('https://api.anthropic.com/v1/messages', {
+CRITICAL RULES:
+- When generating a plan, output ONLY the raw JSON object. No markdown, no backticks, no "Here is your plan:", no explanation before or after. Just the { } JSON.
+- For regular conversation, respond naturally in 2-4 warm sentences. No JSON.
+- Ask clarifying questions before generating a plan.
+- When user confirms they want a plan (says yes, create plan, go ahead etc.), generate the JSON immediately.`;
+
+      // Proxy through backend — Gemini API key stays in .env on server
+      const response = await fetch('http://localhost:5000/api/ai/chat', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-api-key': '', // TODO: Replace with your Anthropic API key
-          // OR better: remove this and proxy via your Node.js backend:
-          // POST /api/ai/chat -> req.body.messages -> Anthropic API
-          'anthropic-version': '2023-06-01',
-          'anthropic-dangerous-direct-browser-access': 'true'
+          'Authorization': 'Bearer ' + getToken()
         },
         body: JSON.stringify({
-          model: 'claude-sonnet-4-20250514',
-          max_tokens: 1000,
           system: systemPrompt,
           messages: aiHistory
         })
@@ -2775,11 +2781,12 @@ When the user seems ready for a plan, mention you can create one — but wait fo
 
       if (!response.ok) {
         const err = await response.json().catch(() => ({}));
-        throw new Error(err.error?.message || 'API error ' + response.status);
+        throw new Error(err.message || 'API error ' + response.status);
       }
 
       const data = await response.json();
-      const replyText = data.content?.[0]?.text || '';
+      const replyText = data.content?.[0]?.text || data.text || data.message || '';
+      if (!replyText) throw new Error('Empty response from AI');
       aiHistory.push({ role: 'assistant', content: replyText });
       return replyText;
     }
@@ -2795,39 +2802,103 @@ When the user seems ready for a plan, mention you can create one — but wait fo
 
     // ── Process AI reply (regular text or JSON plan) ──
     function processAIReply(text) {
-      // Try to parse as JSON plan
-      const trimmed = text.trim();
-      if (trimmed.startsWith('{')) {
+      // ── Try to extract JSON plan from response ──
+      // Gemini sometimes wraps in ```json ... ``` markdown blocks
+      let jsonStr = null;
+
+      // Method 1: strip markdown code fences
+      const fenceMatch = text.match(/```(?:json)?\s*(\{[\s\S]*?\})\s*```/);
+      if (fenceMatch) jsonStr = fenceMatch[1];
+
+      // Method 2: find raw JSON object in the text
+      if (!jsonStr) {
+        const rawMatch = text.match(/\{[\s\S]*"type"\s*:\s*"plan"[\s\S]*\}/);
+        if (rawMatch) jsonStr = rawMatch[0];
+      }
+
+      // Method 3: whole text is JSON
+      if (!jsonStr && text.trim().startsWith('{')) jsonStr = text.trim();
+
+      if (jsonStr) {
         try {
-          const plan = JSON.parse(trimmed);
+          const plan = JSON.parse(jsonStr);
           if (plan.type === 'plan') {
             pendingPlan = plan;
             showAIPlan(plan);
             return;
           }
-        } catch (e) { }
+        } catch (e) {
+          console.warn('JSON parse failed:', e.message);
+        }
       }
-      // Regular conversational reply — format newlines as paragraphs
-      const formatted = text.split('\n').filter(l => l.trim()).map(l => `<p style="margin:.2rem 0">${l}</p>`).join('');
+
+      // ── Regular conversational reply ──
+      // Clean up markdown formatting for display
+      let cleaned = text
+        .replace(/```[\s\S]*?```/g, '') // remove code blocks
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') // bold
+        .replace(/\*(.*?)\*/g, '<em>$1</em>') // italic
+        .trim();
+
+      const formatted = cleaned.split('\n').filter(l => l.trim())
+        .map(l => `<p style="margin:.2rem 0;line-height:1.5;">${l}</p>`).join('');
       addAIMessage('bot', formatted || text, true);
 
-      // Suggest chips based on conversation stage
+      // Suggest chips based on conversation context
       const lower = text.toLowerCase();
-      if (lower.includes('plan') || lower.includes('ready') || lower.includes('create') || lower.includes('suggest')) {
+      if (lower.includes('plan') || lower.includes('ready') || lower.includes('create') || lower.includes('shall i') || lower.includes('would you like')) {
         renderAIChips(['Yes, create my plan! ✅', 'Tell me more first 💬', 'What should I focus on? 🎯']);
+      } else if (lower.includes('goal') || lower.includes('achieve') || lower.includes('want to')) {
+        renderAIChips(['Make me a plan 📋', 'What habits should I build? 🔄', 'How long will it take? ⏱️']);
       }
     }
 
     // ── Show plan preview card ──
     function showAIPlan(plan) {
       const sections = [];
+      const today = new Date(); today.setHours(0,0,0,0);
 
-      if (plan.dailyTodos?.length) {
+      // ── Scheduled tasks timeline ──
+      if (plan.scheduledTasks?.length) {
+        // Group by week
+        const byWeek = {};
+        plan.scheduledTasks.forEach(t => {
+          const week = Math.floor(t.dayOffset / 7) + 1;
+          if (!byWeek[week]) byWeek[week] = [];
+          byWeek[week].push(t);
+        });
+        let timelineHtml = '';
+        Object.entries(byWeek).forEach(([week, tasks]) => {
+          const taskItems = tasks.map(t => {
+            const taskDate = new Date(today.getTime() + t.dayOffset * 86400000);
+            const dateStr = taskDate.toLocaleDateString('en-GB', { day:'numeric', month:'short' });
+            const priorityColor = t.priority==='high'?'#ef4444':t.priority==='low'?'#22c55e':'#f59e0b';
+            return `<div class="ai-plan-item" style="margin-bottom:.3rem;">
+              <span class="item-tag tag-todo" style="min-width:70px;text-align:center;">${dateStr}</span>
+              <div style="flex:1;">
+                <div style="font-size:.78rem;font-weight:600;">${t.name}${t.time?' · '+t.time:''}</div>
+                ${t.description?`<div style="font-size:.7rem;color:var(--text-muted);margin-top:.1rem;">${t.description}</div>`:''}
+              </div>
+              <span style="font-size:.62rem;font-weight:700;color:${priorityColor};text-transform:uppercase;">${t.priority||'medium'}</span>
+            </div>`;
+          }).join('');
+          timelineHtml += `<div style="margin-bottom:.5rem;">
+            <div style="font-size:.7rem;font-weight:700;color:#6366f1;text-transform:uppercase;letter-spacing:.05em;margin-bottom:.3rem;">Week ${week}</div>
+            ${taskItems}
+          </div>`;
+        });
+        sections.push(`<div class="ai-plan-section">
+          <div class="ai-plan-section-lbl">📋 Scheduled Tasks — ${plan.durationDays||30} day plan</div>
+          <div style="max-height:220px;overflow-y:auto;padding-right:.25rem;">${timelineHtml}</div>
+        </div>`);
+      } else if (plan.dailyTodos?.length) {
+        // Fallback for old format
         const items = plan.dailyTodos.map(t =>
-          `<div class="ai-plan-item"><span class="item-tag tag-todo">Today</span><span>${t.name}${t.time ? ' · ' + t.time : ''} (${t.priority || 'medium'})</span></div>`
+          `<div class="ai-plan-item"><span class="item-tag tag-todo">Today</span><span>${t.name}${t.time?' · '+t.time:''}</span></div>`
         ).join('');
-        sections.push(`<div class="ai-plan-section"><div class="ai-plan-section-lbl">📋 Daily To-Do (Today)</div>${items}</div>`);
+        sections.push(`<div class="ai-plan-section"><div class="ai-plan-section-lbl">📋 Daily Tasks</div>${items}</div>`);
       }
+
       if (plan.weeklyGoals?.length) {
         const items = plan.weeklyGoals.map(g =>
           `<div class="ai-plan-item"><span class="item-tag tag-weekly">Weekly</span><span>${g.name}</span></div>`
@@ -2842,46 +2913,94 @@ When the user seems ready for a plan, mention you can create one — but wait fo
       }
       if (plan.habits?.length) {
         const items = plan.habits.map(h =>
-          `<div class="ai-plan-item"><span class="item-tag tag-habit">Habit</span><span>${h.name}${h.target ? ' · ' + h.target + ' ' + h.unit : ''}</span></div>`
+          `<div class="ai-plan-item"><span class="item-tag tag-habit">Habit</span><span>${h.name}${h.target?' · '+h.target+' '+h.unit:''}</span></div>`
         ).join('');
-        sections.push(`<div class="ai-plan-section"><div class="ai-plan-section-lbl">🔄 New Habits</div>${items}</div>`);
+        sections.push(`<div class="ai-plan-section"><div class="ai-plan-section-lbl">🔄 Daily Habits</div>${items}</div>`);
       }
 
+      // Challenge option
+      const challengeToggle = plan.challengeName ? `
+        <div style="display:flex;align-items:center;gap:.5rem;margin:.6rem 0;padding:.5rem .75rem;background:#ede9fe;border-radius:8px;border:1.5px solid #a78bfa;">
+          <input type="checkbox" id="addToChallengeCheck" checked style="accent-color:#6366f1;width:15px;height:15px;">
+          <label for="addToChallengeCheck" style="font-size:.78rem;font-weight:600;font-family:var(--font);color:#5b21b6;cursor:pointer;">
+            🏆 Also add as a Community Challenge: <strong>"${plan.challengeName}"</strong>
+          </label>
+        </div>` : '';
+
+      const totalItems = (plan.scheduledTasks||plan.dailyTodos||[]).length +
+        (plan.habits||[]).length + (plan.weeklyGoals||[]).length + (plan.monthlyGoals||[]).length;
+
       const cardHtml = `<div class="ai-plan-card">
-    <h4>✨ AI Plan Preview — ${plan.summary || 'Your Goal Plan'}</h4>
-    ${sections.join('')}
-    ${plan.advice ? `<div style="font-size:.75rem;color:var(--text-muted);margin-top:.5rem;font-style:italic;">"${plan.advice}"</div>` : ''}
-    <div class="ai-plan-approve">
-      <button class="ai-approve-btn confirm" onclick="approvePlan()">✅ Add to my board</button>
-      <button class="ai-approve-btn reject" onclick="rejectPlan()">✗ Not for me</button>
-    </div>
-  </div>`;
+        <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.25rem;">
+          <span style="font-size:1.1rem;">✨</span>
+          <h4 style="margin:0;font-size:.9rem;">AI Plan Preview</h4>
+        </div>
+        <div style="background:linear-gradient(135deg,#6366f1,#8b5cf6);border-radius:8px;padding:.5rem .75rem;margin-bottom:.75rem;color:#fff;">
+          <div style="font-size:.82rem;font-weight:700;">${plan.summary||'Your Personal Plan'}</div>
+          <div style="font-size:.72rem;opacity:.85;margin-top:.15rem;">📅 ${plan.durationDays||30} days · ${totalItems} items scheduled</div>
+        </div>
+        ${sections.join('')}
+        ${challengeToggle}
+        ${plan.advice?`<div style="font-size:.73rem;color:var(--text-muted);margin-top:.5rem;font-style:italic;line-height:1.4;padding:.4rem .6rem;background:var(--surface);border-radius:6px;border-left:3px solid #a78bfa;">"${plan.advice}"</div>`:''}
+        <div class="ai-plan-approve" style="margin-top:.85rem;display:flex;gap:.5rem;">
+          <button class="ai-approve-btn confirm" style="flex:2;" onclick="approvePlan()">✅ Approve & Add to Board</button>
+          <button class="ai-approve-btn reject" style="flex:1;" onclick="rejectPlan()">✗ Discard</button>
+        </div>
+      </div>`;
 
       const msgs = document.getElementById('aiMessages');
       const wrap = document.createElement('div');
       wrap.className = 'ai-msg bot';
-      wrap.innerHTML = `<div class="ai-avatar bot">🤖</div><div class="ai-bubble" style="max-width:90%;padding:.5rem;">${cardHtml}</div>`;
+      wrap.innerHTML = `<div class="ai-avatar bot">🤖</div><div class="ai-bubble" style="max-width:95%;padding:.5rem;">${cardHtml}</div>`;
       msgs.appendChild(wrap);
       msgs.scrollTop = msgs.scrollHeight;
     }
 
-    // ── Approve plan → add to user's board ──
-    function approvePlan() {
+    // ── Approve plan → schedule tasks across days + add to board ──
+    async function approvePlan() {
       if (!pendingPlan) return;
       const plan = pendingPlan;
       let added = 0;
+      const today = new Date(); today.setHours(0,0,0,0);
 
-      // Add daily todos
-      if (plan.dailyTodos?.length) {
-        plan.dailyTodos.forEach(t => {
-          todos.push({ id: nextId++, name: t.name, time: t.time || '', priority: t.priority || 'medium', done: false, fromAI: true });
+      // ── Schedule tasks across future days in localStorage ──
+      if (plan.scheduledTasks?.length) {
+        plan.scheduledTasks.forEach(t => {
+          const taskDate = new Date(today.getTime() + (t.dayOffset||0) * 86400000);
+          const y = taskDate.getFullYear();
+          const m = taskDate.getMonth() + 1;
+          const d = taskDate.getDate();
+          const key = 'wa_todos_' + y + '_' + m + '_' + d;
+          const existing = JSON.parse(localStorage.getItem(key) || '[]');
+          const newId = Date.now() + Math.random();
+          existing.push({
+            id: newId,
+            name: t.name,
+            time: t.time || '',
+            priority: t.priority || 'medium',
+            done: false,
+            fromAI: true,
+            description: t.description || ''
+          });
+          localStorage.setItem(key, JSON.stringify(existing));
           added++;
         });
+        // Reload today's todos
+        const todKey = 'wa_todos_' + today.getFullYear() + '_' + (today.getMonth()+1) + '_' + today.getDate();
+        todos = JSON.parse(localStorage.getItem(todKey) || '[]');
+        nextId = Math.max(nextId, ...todos.map(t=>t.id||0), 1000) + 1;
         saveTodosForDay();
         renderTodos();
+      } else if (plan.dailyTodos?.length) {
+        // Fallback: add all to today
+        plan.dailyTodos.forEach(t => {
+          todos.push({ id: nextId++, name: t.name, time: t.time||'', priority: t.priority||'medium', done: false, fromAI: true });
+          added++;
+        });
+        saveTodosForDay(); renderTodos();
       }
 
-      // Add weekly goals
+      // ── Weekly goals ──
       if (plan.weeklyGoals?.length) {
         plan.weeklyGoals.forEach(g => {
           weeklyGoals.push({ id: nextId++, name: g.name, done: false, fromAI: true });
@@ -2889,7 +3008,7 @@ When the user seems ready for a plan, mention you can create one — but wait fo
         });
       }
 
-      // Add monthly goals
+      // ── Monthly goals ──
       if (plan.monthlyGoals?.length) {
         plan.monthlyGoals.forEach(g => {
           monthlyGoals.push({ id: nextId++, name: g.name, done: false, fromAI: true });
@@ -2898,10 +3017,10 @@ When the user seems ready for a plan, mention you can create one — but wait fo
         saveMonthlyGoalsToStorage();
       }
 
-      // Add habits
+      // ── Habits ──
       if (plan.habits?.length) {
         plan.habits.forEach(h => {
-          habits.push({ id: nextId++, name: h.name, target: h.target || 0, current: 0, unit: h.unit || '', done: false, fromAI: true });
+          habits.push({ id: nextId++, name: h.name, target: h.target||0, current:0, unit: h.unit||'', done:false, fromAI:true });
           added++;
         });
         renderHabits();
@@ -2909,17 +3028,48 @@ When the user seems ready for a plan, mention you can create one — but wait fo
 
       renderGoals();
 
-      // Fire-and-forget to backend
+      // ── Add to Community Challenges if checked ──
+      const addChallenge = document.getElementById('addToChallengeCheck')?.checked;
+      if (addChallenge && plan.challengeName) {
+        const u = getUser();
+        const endDate = new Date(today.getTime() + (plan.durationDays||30)*86400000);
+        const fmt = d => d.toISOString().split('T')[0];
+        try {
+          const res = await fetch('http://localhost:5000/api/challenges', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
+            body: JSON.stringify({
+              name: plan.challengeName,
+              category: plan.challengeCategory || 'Personal Growth',
+              description: plan.summary || '',
+              start_date: fmt(today),
+              end_date: fmt(endDate),
+              image_data: null
+            })
+          });
+          if (res.ok) {
+            showToast('🏆 Challenge "' + plan.challengeName + '" added to Community!');
+          }
+        } catch(e) {
+          // Offline: save locally
+          const challenges = JSON.parse(localStorage.getItem('wa_ai_challenges')||'[]');
+          challenges.push({ name: plan.challengeName, category: plan.challengeCategory||'Personal Growth', description: plan.summary||'', createdAt: Date.now() });
+          localStorage.setItem('wa_ai_challenges', JSON.stringify(challenges));
+        }
+      }
+
+      // Backend: save full plan
       fetch('http://localhost:5000/api/ai/apply-plan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
         body: JSON.stringify(plan)
-      }).catch(() => { });
+      }).catch(() => {});
 
       pendingPlan = null;
-      addAIMessage('bot', `🎉 Done! I've added ${added} item${added !== 1 ? 's' : ''} to your board. You can see them in your To-Do list, Goals and Habits sections. Good luck — you've got this! 💪`);
+      const daysCount = plan.scheduledTasks?.length ? ` across ${plan.durationDays||30} days` : '';
+      addAIMessage('bot', `🎉 Done! I've added ${added} item${added!==1?'s':''}${daysCount} to your board${addChallenge&&plan.challengeName?' and created the "'+plan.challengeName+'" community challenge':''}.\n\nYour tasks will appear automatically each day as scheduled. You can navigate to future dates using the ‹ › arrows on your To-Do list. Good luck — you've got this! 💪`);
       renderAIChips(['How do I stay consistent? 🔄', 'What should I do first? 🎯', 'Set another goal 🚀']);
-      showToast(`✅ AI added ${added} items to your board!`);
+      showToast('✅ AI plan applied! ' + added + ' items scheduled.');
     }
 
     // ── Reject plan ──

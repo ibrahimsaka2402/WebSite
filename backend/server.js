@@ -26,11 +26,13 @@ const PORT = 5000;
 const JWT_SECRET = 'super_secret_weachieve_key_123'; // Gerçek projelerde ortam değişkeninden (env) alınmalıdır.
 
 // MySQL Bağlantı Havuzu (Connection Pool)
-// NOT: Kendi MySQL yapılandırmanıza göre aşağıdaki bilgileri güncelleyiniz. (ör. XAMPP kullanıyorsanız user: 'root', password: '' genelde varsayılandır)
+// ══ Local MySQL Database ══
+// Change password to match your MySQL root password
 const pool = mysql.createPool({
     host: 'localhost',
+    port: 3306,
     user: 'root',
-    password: '12341234Comp.',
+    password: process.env.DB_PASSWORD || '12341234Comp.',
     database: 'weachieve_db',
     waitForConnections: true,
     connectionLimit: 10,
@@ -101,6 +103,71 @@ const pool = mysql.createPool({
         try { await pool.query('ALTER TABLE habits ADD COLUMN current INT DEFAULT 0'); } catch (e) { }
         try { await pool.query('ALTER TABLE habits ADD COLUMN unit VARCHAR(50)'); } catch (e) { }
     } catch (e) { console.error('Habits tablo hatası:', e); }
+
+    // ── Missing columns for full feature set ──
+    const alterations = [
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS streak INT DEFAULT 0",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS last_streak_date DATE NULL",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS isPremium TINYINT(1) DEFAULT 0",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS badges JSON DEFAULT NULL",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url VARCHAR(500) NULL",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS note TEXT NULL",
+        "ALTER TABLE todos ADD COLUMN IF NOT EXISTS todo_date DATE NULL",
+        "ALTER TABLE goals ADD COLUMN IF NOT EXISTS progress INT DEFAULT 0",
+        "ALTER TABLE goals ADD COLUMN IF NOT EXISTS assigned_by INT NULL",
+        "ALTER TABLE habits ADD COLUMN IF NOT EXISTS assigned_by INT NULL",
+        "ALTER TABLE messages ADD COLUMN IF NOT EXISTS type VARCHAR(20) DEFAULT 'text'",
+        "ALTER TABLE messages ADD COLUMN IF NOT EXISTS audio_url VARCHAR(500) NULL",
+        "ALTER TABLE messages ADD COLUMN IF NOT EXISTS is_read TINYINT(1) DEFAULT 0",
+        `CREATE TABLE IF NOT EXISTS coach_availability (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            coach_id INT NOT NULL,
+            coach_name VARCHAR(150),
+            coach_avatar VARCHAR(500),
+            timezone VARCHAR(100),
+            specialities JSON,
+            from_date DATE,
+            to_date DATE,
+            is_published TINYINT(1) DEFAULT 0,
+            requests JSON DEFAULT NULL,
+            published_at TIMESTAMP NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (coach_id) REFERENCES users(id) ON DELETE CASCADE
+        )`,
+        `CREATE TABLE IF NOT EXISTS coach_applications (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            coach_id INT NOT NULL,
+            achiever_id INT NOT NULL,
+            message TEXT,
+            status VARCHAR(20) DEFAULT 'pending',
+            sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (coach_id) REFERENCES users(id) ON DELETE CASCADE,
+            FOREIGN KEY (achiever_id) REFERENCES users(id) ON DELETE CASCADE
+        )`,
+        `CREATE TABLE IF NOT EXISTS coach_notes (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            coach_id INT NOT NULL,
+            achiever_id INT NOT NULL,
+            month TINYINT NOT NULL,
+            year INT NOT NULL,
+            note TEXT,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY unique_note (coach_id, achiever_id, month, year),
+            FOREIGN KEY (coach_id) REFERENCES users(id) ON DELETE CASCADE,
+            FOREIGN KEY (achiever_id) REFERENCES users(id) ON DELETE CASCADE
+        )`,
+        `CREATE TABLE IF NOT EXISTS push_subscriptions (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NOT NULL,
+            subscription_data TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )`
+    ];
+    for (const sql of alterations) {
+        try { await pool.query(sql); } catch (e) { /* column/table already exists */ }
+    }
+    console.log('✅ Database schema ready.');
 })();
 
 // Şifre sıfırlama kodlarını hafızada tutmak için (Test amaçlı yapıdır, gerçekte Redis vb. kullanılır)
@@ -1035,7 +1102,16 @@ app.post('/api/notifications/subscribe', authMiddleware, async (req, res) => {
 // GET Todos
 app.get('/api/todos', authMiddleware, async (req, res) => {
     try {
-        const [todos] = await pool.query('SELECT * FROM todos WHERE user_id = ? ORDER BY created_at DESC', [req.userId]);
+        const { date } = req.query;
+        let todos;
+        if (date) {
+            [todos] = await pool.query(
+                'SELECT * FROM todos WHERE user_id = ? AND (todo_date = ? OR todo_date IS NULL) ORDER BY created_at DESC',
+                [req.userId, date]
+            );
+        } else {
+            [todos] = await pool.query('SELECT * FROM todos WHERE user_id = ? ORDER BY created_at DESC', [req.userId]);
+        }
         res.status(200).json({ todos });
     } catch (err) {
         console.error(err);
@@ -1363,6 +1439,336 @@ setInterval(async () => {
         console.error("Bildirim gönderme hatası:", err);
     }
 }, 1 * 60 * 1000);
+
+// ══════════════════════════════════════════════════════
+// USER EXTRAS: Note, Badges, Premium
+// ══════════════════════════════════════════════════════
+app.patch('/api/users/note', authMiddleware, async (req, res) => {
+    try {
+        const { note } = req.body;
+        await pool.query('UPDATE users SET note = ? WHERE id = ?', [note, req.userId]);
+        res.json({ message: 'Not güncellendi' });
+    } catch (err) { res.status(500).json({ message: 'Hata' }); }
+});
+
+app.post('/api/users/badges', authMiddleware, async (req, res) => {
+    try {
+        const { badges } = req.body;
+        await pool.query('UPDATE users SET badges = ? WHERE id = ?', [JSON.stringify(badges), req.userId]);
+        res.json({ message: 'Rozetler güncellendi', badges });
+    } catch (err) { res.status(500).json({ message: 'Hata' }); }
+});
+
+app.post('/api/billing/subscribe', authMiddleware, async (req, res) => {
+    try {
+        await pool.query('UPDATE users SET isPremium = 1 WHERE id = ?', [req.userId]);
+        res.json({ message: 'Premium aktif', isPremium: true });
+    } catch (err) { res.status(500).json({ message: 'Hata' }); }
+});
+
+app.delete('/api/billing/subscribe', authMiddleware, async (req, res) => {
+    try {
+        await pool.query('UPDATE users SET isPremium = 0 WHERE id = ?', [req.userId]);
+        res.json({ message: 'Premium iptal edildi', isPremium: false });
+    } catch (err) { res.status(500).json({ message: 'Hata' }); }
+});
+
+// ══════════════════════════════════════════════════════
+// COACH AVAILABILITY
+// ══════════════════════════════════════════════════════
+
+// GET all published availabilities (for community page)
+app.get('/api/coach/availability', authMiddleware, async (req, res) => {
+    try {
+        const [rows] = await pool.query(
+            `SELECT ca.*, u.first_name, u.last_name, u.avatar_url, u.isPremium
+             FROM coach_availability ca
+             JOIN users u ON ca.coach_id = u.id
+             WHERE ca.is_published = 1 AND ca.to_date >= CURDATE()
+             ORDER BY ca.published_at DESC`
+        );
+        const coaches = rows.map(r => ({
+            coachId: r.coach_id,
+            coachName: r.coach_name || r.first_name + ' ' + r.last_name,
+            coachAvatar: r.coach_avatar || r.avatar_url || '👨‍🏫',
+            timezone: r.timezone,
+            specialities: r.specialities ? JSON.parse(r.specialities) : [],
+            from: r.from_date,
+            to: r.to_date,
+            isPublished: !!r.is_published,
+            requests: r.requests ? JSON.parse(r.requests) : [],
+            publishedAt: r.published_at
+        }));
+        res.json({ coaches });
+    } catch (err) { console.error(err); res.status(500).json({ message: 'Hata' }); }
+});
+
+// POST publish/update availability
+app.post('/api/coach/availability', authMiddleware, async (req, res) => {
+    try {
+        const u = req.userId;
+        const { timezone, specialities, from, to, isPublished, coachName, coachAvatar } = req.body;
+        await pool.query(
+            `INSERT INTO coach_availability (coach_id, coach_name, coach_avatar, timezone, specialities, from_date, to_date, is_published, published_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())
+             ON DUPLICATE KEY UPDATE
+               coach_name=VALUES(coach_name), coach_avatar=VALUES(coach_avatar),
+               timezone=VALUES(timezone), specialities=VALUES(specialities),
+               from_date=VALUES(from_date), to_date=VALUES(to_date),
+               is_published=VALUES(is_published), published_at=IF(VALUES(is_published)=1, NOW(), published_at)`,
+            [u, coachName, coachAvatar, timezone, JSON.stringify(specialities), from, to, isPublished ? 1 : 0]
+        );
+        // Notify all connected users of new availability
+        io.emit('coaches_updated');
+        res.json({ message: isPublished ? 'Yayınlandı' : 'Taslak kaydedildi' });
+    } catch (err) { console.error(err); res.status(500).json({ message: 'Hata' }); }
+});
+
+// DELETE (unpublish) availability
+app.delete('/api/coach/availability', authMiddleware, async (req, res) => {
+    try {
+        await pool.query('UPDATE coach_availability SET is_published = 0 WHERE coach_id = ?', [req.userId]);
+        io.emit('coaches_updated');
+        res.json({ message: 'Yayından kaldırıldı' });
+    } catch (err) { res.status(500).json({ message: 'Hata' }); }
+});
+
+// ══════════════════════════════════════════════════════
+// COACH APPLICATIONS
+// ══════════════════════════════════════════════════════
+
+// POST apply to a coach
+app.post('/api/coach/apply', authMiddleware, async (req, res) => {
+    try {
+        const { coachId, message } = req.body;
+        if (!coachId || !message) return res.status(400).json({ message: 'Coach ID ve mesaj gerekli' });
+        // Check max 5 accepted
+        const [[{ count }]] = await pool.query(
+            "SELECT COUNT(*) as count FROM coach_applications WHERE coach_id = ? AND status = 'accepted'",
+            [coachId]
+        );
+        if (count >= 5) return res.status(400).json({ message: 'Bu coach maksimum kapasiteye ulaştı.' });
+        await pool.query(
+            `INSERT INTO coach_applications (coach_id, achiever_id, message, status)
+             VALUES (?, ?, ?, 'pending')
+             ON DUPLICATE KEY UPDATE message = VALUES(message), status = 'pending'`,
+            [coachId, req.userId, message]
+        );
+        // Notify coach in real-time
+        const coachSocket = activeSockets[coachId];
+        if (coachSocket) {
+            const [[applicant]] = await pool.query('SELECT first_name, last_name FROM users WHERE id = ?', [req.userId]);
+            io.to(coachSocket).emit('new_application', {
+                from: req.userId,
+                name: applicant ? applicant.first_name + ' ' + applicant.last_name : 'An achiever',
+                message
+            });
+        }
+        res.status(201).json({ message: 'Başvuru gönderildi' });
+    } catch (err) { console.error(err); res.status(500).json({ message: 'Hata' }); }
+});
+
+// GET applications for a coach
+app.get('/api/coach/applications', authMiddleware, async (req, res) => {
+    try {
+        const [apps] = await pool.query(
+            `SELECT ca.*, u.first_name, u.last_name, u.avatar_url, u.points
+             FROM coach_applications ca
+             JOIN users u ON ca.achiever_id = u.id
+             WHERE ca.coach_id = ?
+             ORDER BY ca.sent_at DESC`,
+            [req.userId]
+        );
+        res.json({ applications: apps.map(a => ({
+            id: a.id, achieverId: a.achiever_id,
+            name: a.first_name + ' ' + a.last_name,
+            avatar: a.avatar_url || '👤',
+            message: a.message, status: a.status, sentAt: a.sent_at
+        }))});
+    } catch (err) { res.status(500).json({ message: 'Hata' }); }
+});
+
+// PATCH accept/decline application
+app.patch('/api/coach/applications/:id', authMiddleware, async (req, res) => {
+    try {
+        const { status } = req.body; // 'accepted' | 'declined'
+        if (status === 'accepted') {
+            const [[{ count }]] = await pool.query(
+                "SELECT COUNT(*) as count FROM coach_applications WHERE coach_id = ? AND status = 'accepted'",
+                [req.userId]
+            );
+            if (count >= 5) return res.status(400).json({ message: 'Maksimum 5 başvuru kabul edilebilir.' });
+        }
+        await pool.query(
+            'UPDATE coach_applications SET status = ? WHERE id = ? AND coach_id = ?',
+            [status, req.params.id, req.userId]
+        );
+        // Notify achiever
+        const [[app]] = await pool.query('SELECT achiever_id FROM coach_applications WHERE id = ?', [req.params.id]);
+        if (app) {
+            const achieverSocket = activeSockets[app.achiever_id];
+            if (achieverSocket) {
+                io.to(achieverSocket).emit('application_updated', { status, coachId: req.userId });
+            }
+        }
+        res.json({ message: status === 'accepted' ? 'Kabul edildi' : 'Reddedildi' });
+    } catch (err) { res.status(500).json({ message: 'Hata' }); }
+});
+
+// ══════════════════════════════════════════════════════
+// COACH NOTES ON ACHIEVERS
+// ══════════════════════════════════════════════════════
+app.get('/api/coach/notes/:achieverId', authMiddleware, async (req, res) => {
+    try {
+        const { month, year } = req.query;
+        const [notes] = await pool.query(
+            'SELECT * FROM coach_notes WHERE coach_id = ? AND achiever_id = ? AND month = ? AND year = ?',
+            [req.userId, req.params.achieverId, month, year]
+        );
+        res.json({ note: notes[0] || null });
+    } catch (err) { res.status(500).json({ message: 'Hata' }); }
+});
+
+app.post('/api/coach/notes', authMiddleware, async (req, res) => {
+    try {
+        const { achieverId, month, year, note } = req.body;
+        await pool.query(
+            `INSERT INTO coach_notes (coach_id, achiever_id, month, year, note)
+             VALUES (?, ?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE note = VALUES(note), updated_at = NOW()`,
+            [req.userId, achieverId, month, year, note]
+        );
+        res.json({ message: 'Not kaydedildi' });
+    } catch (err) { res.status(500).json({ message: 'Hata' }); }
+});
+
+// ══════════════════════════════════════════════════════
+// COACH → ACHIEVER BOARD (add tasks/goals/habits)
+// ══════════════════════════════════════════════════════
+
+// Coach adds a daily task TO an achiever
+app.post('/api/coach/achiever-task', authMiddleware, async (req, res) => {
+    try {
+        const { achieverId, name, time, priority = 'medium', todo_date } = req.body;
+        if (!achieverId || !name) return res.status(400).json({ message: 'Eksik alan' });
+        const [result] = await pool.query(
+            'INSERT INTO todos (user_id, name, time, priority, todo_date, assigned_by) VALUES (?, ?, ?, ?, ?, ?)',
+            [achieverId, name, time, priority, todo_date || new Date().toISOString().split('T')[0], req.userId]
+        );
+        // Notify achiever in real-time
+        const achieverSocket = activeSockets[achieverId];
+        if (achieverSocket) {
+            io.to(achieverSocket).emit('board_updated', { type: 'task', id: result.insertId });
+        }
+        res.status(201).json({ message: 'Görev eklendi', id: result.insertId });
+    } catch (err) { console.error(err); res.status(500).json({ message: 'Hata' }); }
+});
+
+// Coach adds a goal TO an achiever
+app.post('/api/coach/achiever-goal', authMiddleware, async (req, res) => {
+    try {
+        const { achieverId, name, month, year, type = 'monthly' } = req.body;
+        if (!achieverId || !name) return res.status(400).json({ message: 'Eksik alan' });
+        const [result] = await pool.query(
+            'INSERT INTO goals (user_id, name, month, year, type, assigned_by) VALUES (?, ?, ?, ?, ?, ?)',
+            [achieverId, name, month, year, type, req.userId]
+        );
+        const achieverSocket = activeSockets[achieverId];
+        if (achieverSocket) io.to(achieverSocket).emit('board_updated', { type: 'goal', id: result.insertId });
+        res.status(201).json({ message: 'Hedef eklendi', id: result.insertId });
+    } catch (err) { console.error(err); res.status(500).json({ message: 'Hata' }); }
+});
+
+// Coach adds a habit TO an achiever
+app.post('/api/coach/achiever-habit', authMiddleware, async (req, res) => {
+    try {
+        const { achieverId, name, interval_hours = 24, unit, target } = req.body;
+        if (!achieverId || !name) return res.status(400).json({ message: 'Eksik alan' });
+        const [result] = await pool.query(
+            'INSERT INTO habits (user_id, name, interval_hours, unit, target, assigned_by) VALUES (?, ?, ?, ?, ?, ?)',
+            [achieverId, name, interval_hours, unit, target, req.userId]
+        );
+        const achieverSocket = activeSockets[achieverId];
+        if (achieverSocket) io.to(achieverSocket).emit('board_updated', { type: 'habit', id: result.insertId });
+        res.status(201).json({ message: 'Alışkanlık eklendi', id: result.insertId });
+    } catch (err) { console.error(err); res.status(500).json({ message: 'Hata' }); }
+});
+
+// GET achiever's full board (for progresses.html coach view)
+app.get('/api/coach/achiever/:achieverId/board', authMiddleware, async (req, res) => {
+    try {
+        const { achieverId } = req.params;
+        const today = new Date().toISOString().split('T')[0];
+        const [todos] = await pool.query(
+            'SELECT * FROM todos WHERE user_id = ? AND (todo_date = ? OR todo_date IS NULL) ORDER BY created_at DESC',
+            [achieverId, today]
+        );
+        const [goals] = await pool.query(
+            'SELECT * FROM goals WHERE user_id = ? ORDER BY created_at DESC',
+            [achieverId]
+        );
+        const [habits] = await pool.query(
+            'SELECT * FROM habits WHERE user_id = ? ORDER BY created_at DESC',
+            [achieverId]
+        );
+        res.json({ todos, goals, habits });
+    } catch (err) { res.status(500).json({ message: 'Hata' }); }
+});
+
+// ══════════════════════════════════════════════════════
+// AI CHAT PROXY (keeps Anthropic API key server-side)
+// ══════════════════════════════════════════════════════
+app.post('/api/ai/chat', authMiddleware, async (req, res) => {
+    try {
+        const { messages, system } = req.body;
+        // Use existing Gemini AI if available
+        if (ai) {
+            const contents = messages.map(msg => ({
+                role: msg.role === 'assistant' ? 'model' : 'user',
+                parts: [{ text: msg.content }]
+            }));
+            const response = await ai.models.generateContent({
+                model: 'gemini-2.5-flash',
+                contents,
+                config: { systemInstruction: system }
+            });
+            return res.json({ content: [{ type: 'text', text: response.text }] });
+        }
+        // Fallback: Anthropic SDK if key provided
+        const anthropicKey = process.env.ANTHROPIC_API_KEY;
+        if (anthropicKey) {
+            const response = await fetch('https://api.anthropic.com/v1/messages', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-api-key': anthropicKey,
+                    'anthropic-version': '2023-06-01'
+                },
+                body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 1000, system, messages })
+            });
+            const data = await response.json();
+            return res.json(data);
+        }
+        res.json({ content: [{ type: 'text', text: 'AI assistant is not configured. Please add GEMINI_API_KEY or ANTHROPIC_API_KEY to your .env file.' }] });
+    } catch (err) {
+        console.error('AI chat error:', err);
+        res.status(500).json({ message: 'AI asistanı şu an meşgul' });
+    }
+});
+
+// ══════════════════════════════════════════════════════
+// GOAL PROGRESS UPDATE
+// ══════════════════════════════════════════════════════
+app.patch('/api/goals/:id/progress', authMiddleware, async (req, res) => {
+    try {
+        const { progress } = req.body;
+        await pool.query(
+            'UPDATE goals SET progress = ? WHERE id = ? AND user_id = ?',
+            [Math.min(100, Math.max(0, progress)), req.params.id, req.userId]
+        );
+        res.json({ message: 'İlerleme güncellendi' });
+    } catch (err) { res.status(500).json({ message: 'Hata' }); }
+});
 
 // Sunucuyu Başlat (app.listen yerine server.listen kullanıyoruz çünkü socket.io)
 server.listen(PORT, () => {
