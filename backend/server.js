@@ -89,7 +89,7 @@ const pool = mysql.createPool({
                 target INT DEFAULT 0,
                 current INT DEFAULT 0,
                 unit VARCHAR(50),
-                cycle_hours INT DEFAULT 0,
+                interval_hours INT DEFAULT 6,
                 done TINYINT(1) DEFAULT 0,
                 notified TINYINT(1) DEFAULT 0,
                 last_completed_at TIMESTAMP NULL,
@@ -97,7 +97,7 @@ const pool = mysql.createPool({
             )
         `);
         // Add missing columns (errors swallowed if already exists)
-        try { await pool.query('ALTER TABLE habits ADD COLUMN cycle_hours INT DEFAULT 0'); } catch (e) { }
+        try { await pool.query('ALTER TABLE habits ADD COLUMN interval_hours INT DEFAULT 6'); } catch (e) { }
         try { await pool.query('ALTER TABLE habits ADD COLUMN done TINYINT(1) DEFAULT 0'); } catch (e) { }
         try { await pool.query('ALTER TABLE habits ADD COLUMN target INT DEFAULT 0'); } catch (e) { }
         try { await pool.query('ALTER TABLE habits ADD COLUMN current INT DEFAULT 0'); } catch (e) { }
@@ -106,19 +106,22 @@ const pool = mysql.createPool({
 
     // ── Missing columns for full feature set ──
     const alterations = [
-        "ALTER TABLE users ADD COLUMN IF NOT EXISTS streak INT DEFAULT 0",
-        "ALTER TABLE users ADD COLUMN IF NOT EXISTS last_streak_date DATE NULL",
-        "ALTER TABLE users ADD COLUMN IF NOT EXISTS isPremium TINYINT(1) DEFAULT 0",
-        "ALTER TABLE users ADD COLUMN IF NOT EXISTS badges JSON DEFAULT NULL",
-        "ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url VARCHAR(500) NULL",
-        "ALTER TABLE users ADD COLUMN IF NOT EXISTS note TEXT NULL",
-        "ALTER TABLE todos ADD COLUMN IF NOT EXISTS todo_date DATE NULL",
-        "ALTER TABLE goals ADD COLUMN IF NOT EXISTS progress INT DEFAULT 0",
-        "ALTER TABLE goals ADD COLUMN IF NOT EXISTS assigned_by INT NULL",
-        "ALTER TABLE habits ADD COLUMN IF NOT EXISTS assigned_by INT NULL",
-        "ALTER TABLE messages ADD COLUMN IF NOT EXISTS type VARCHAR(20) DEFAULT 'text'",
-        "ALTER TABLE messages ADD COLUMN IF NOT EXISTS audio_url VARCHAR(500) NULL",
-        "ALTER TABLE messages ADD COLUMN IF NOT EXISTS is_read TINYINT(1) DEFAULT 0",
+        "ALTER TABLE users ADD COLUMN streak INT DEFAULT 0",
+        "ALTER TABLE users ADD COLUMN last_streak_date DATE NULL",
+        "ALTER TABLE users ADD COLUMN isPremium TINYINT(1) DEFAULT 0",
+        "ALTER TABLE users ADD COLUMN badges JSON DEFAULT NULL",
+        "ALTER TABLE users ADD COLUMN avatar_url VARCHAR(500) NULL",
+        "ALTER TABLE users ADD COLUMN note TEXT NULL",
+        "ALTER TABLE todos ADD COLUMN todo_date DATE NULL",
+        "ALTER TABLE goals ADD COLUMN progress INT DEFAULT 0",
+        "ALTER TABLE goals ADD COLUMN assigned_by INT NULL",
+        "ALTER TABLE habits ADD COLUMN assigned_by INT NULL",
+        "ALTER TABLE messages ADD COLUMN type VARCHAR(20) DEFAULT 'text'",
+        "ALTER TABLE messages ADD COLUMN audio_url VARCHAR(500) NULL",
+        "ALTER TABLE messages ADD COLUMN is_read TINYINT(1) DEFAULT 0",
+        "ALTER TABLE todos ADD COLUMN notified TINYINT(1) DEFAULT 0",
+        "ALTER TABLE habits ADD COLUMN last_notified_at TIMESTAMP NULL",
+        "ALTER TABLE todos ADD COLUMN last_notified_at TIMESTAMP NULL",
         `CREATE TABLE IF NOT EXISTS coach_availability (
             id INT AUTO_INCREMENT PRIMARY KEY,
             coach_id INT NOT NULL,
@@ -1277,7 +1280,7 @@ app.patch('/api/todos/:id/toggle', authMiddleware, async (req, res) => {
 app.get('/api/habits', authMiddleware, async (req, res) => {
     try {
         const [rows] = await pool.query(
-            'SELECT id, name, target, `current`, unit, cycle_hours, done FROM habits WHERE user_id = ? ORDER BY created_at DESC',
+            'SELECT id, name, target, `current`, unit, interval_hours, done FROM habits WHERE user_id = ? ORDER BY created_at DESC',
             [req.userId]
         );
         res.status(200).json({ habits: rows });
@@ -1294,10 +1297,10 @@ app.post('/api/habits', authMiddleware, async (req, res) => {
         if (!name) return res.status(400).json({ message: 'Ad zorunludur' });
 
         const [result] = await pool.query(
-            'INSERT INTO habits (user_id, name, target, current, unit, cycle_hours) VALUES (?, ?, ?, ?, ?, ?)',
-            [req.userId, name, target || 0, current || 0, unit || '', cycleHours || 0]
+            'INSERT INTO habits (user_id, name, target, current, unit, interval_hours) VALUES (?, ?, ?, ?, ?, ?)',
+            [req.userId, name, target || 0, current || 0, unit || '', cycleHours || 24]
         );
-        res.status(201).json({ id: result.insertId, name, cycleHours, done: 0 });
+        res.status(201).json({ id: result.insertId, name, interval_hours: cycleHours || 24, done: 0 });
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: 'Error' });
@@ -1345,8 +1348,8 @@ app.put('/api/habits/:id', authMiddleware, async (req, res) => {
     try {
         const { name, target, current, unit, cycleHours } = req.body;
         await pool.query(
-            'UPDATE habits SET name = ?, target = ?, current = ?, unit = ?, cycle_hours = ? WHERE id = ? AND user_id = ?',
-            [name, target, current, unit, cycleHours || 0, req.params.id, req.userId]
+            'UPDATE habits SET name = ?, target = ?, current = ?, unit = ?, interval_hours = ? WHERE id = ? AND user_id = ?',
+            [name, target, current, unit, cycleHours || 6, req.params.id, req.userId]
         );
         res.status(200).json({ message: 'Updated' });
     } catch (err) {
@@ -1390,45 +1393,16 @@ app.post('/api/habits/:id/logs/toggle', authMiddleware, async (req, res) => {
 // BACKGROUND CHECKER (Every 1 minute)
 setInterval(async () => {
     try {
-        const [habits] = await pool.query(`
-            SELECT h.*, u.id as user_id 
-            FROM habits h 
-            JOIN users u ON h.user_id = u.id 
-            WHERE h.done = 0 AND h.notified = 0
-              AND (h.last_completed_at IS NULL OR h.last_completed_at < NOW() - INTERVAL h.interval_hours HOUR)
-        `);
-
-        for (let habit of habits) {
-            const [subs] = await pool.query('SELECT subscription_data FROM push_subscriptions WHERE user_id = ?', [habit.user_id]);
-            if (subs.length > 0) {
-                let sentSuccessfully = false;
-                for (let sub of subs) {
-                    try {
-                        const pushSubscription = JSON.parse(sub.subscription_data);
-                        const payload = JSON.stringify({
-                            title: 'Habit Reminder ⏳',
-                            body: `Time to complete your "${habit.name}" habit!`
-                        });
-                        await webpush.sendNotification(pushSubscription, payload);
-                        sentSuccessfully = true;
-                    } catch (e) {
-                        console.error("Habit push notification error:", e.message || e);
-                        if (e.statusCode === 410) {
-                            await pool.query('DELETE FROM push_subscriptions WHERE subscription_data = ?', [sub.subscription_data]);
-                        }
-                    }
-                }
-                if (sentSuccessfully) {
-                    await pool.query('UPDATE habits SET notified = 1 WHERE id = ?', [habit.id]);
-                }
-            }
-        }
-
         const [todos] = await pool.query(`
             SELECT t.*, u.id as user_id 
             FROM todos t 
             JOIN users u ON t.user_id = u.id 
-            WHERE t.done = 0 AND t.notified = 0 AND t.time IS NOT NULL AND t.time != ''
+            WHERE t.done = 0 AND t.time IS NOT NULL AND t.time != ''
+              AND (
+                t.notified = 0 
+                OR 
+                (t.notified = 1 AND (t.last_notified_at IS NULL OR t.last_notified_at < NOW() - INTERVAL 2 HOUR))
+              )
         `);
 
         const now = new Date();
@@ -1437,7 +1411,7 @@ setInterval(async () => {
 
         for (let todo of todos) {
             const [hours, minutes] = todo.time.split(':').map(Number);
-            if (hours < currentHours || (hours === currentHours && minutes <= currentMinutes)) {
+            if (todo.notified === 1 || (hours < currentHours || (hours === currentHours && minutes <= currentMinutes))) {
                 const [subs] = await pool.query('SELECT subscription_data FROM push_subscriptions WHERE user_id = ?', [todo.user_id]);
                 if (subs.length > 0) {
                     let sentSuccessfully = false;
@@ -1446,7 +1420,7 @@ setInterval(async () => {
                             const pushSubscription = JSON.parse(sub.subscription_data);
                             const payload = JSON.stringify({
                                 title: 'Task Reminder 📋',
-                                body: `You haven't completed your task "${todo.name}" yet! Time has passed.`
+                                body: `You haven't completed your task "${todo.name}" yet! ${todo.notified === 1 ? '(Persistent reminder)' : ''}`
                             });
                             await webpush.sendNotification(pushSubscription, payload);
                             sentSuccessfully = true;
@@ -1458,7 +1432,7 @@ setInterval(async () => {
                         }
                     }
                     if (sentSuccessfully) {
-                        await pool.query('UPDATE todos SET notified = 1 WHERE id = ?', [todo.id]);
+                        await pool.query('UPDATE todos SET notified = 1, last_notified_at = NOW() WHERE id = ?', [todo.id]);
                     }
                 }
             }
