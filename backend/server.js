@@ -43,11 +43,10 @@ const JWT_SECRET = 'super_secret_weachieve_key_123'; // In production, use envir
 // ══ Local MySQL Database ══
 // Change password to match your MySQL root password
 const pool = mysql.createPool({
-    host: 'localhost',
-    port: 3306,
-    user: 'root',
-    password: process.env.DB_PASSWORD || '1234',
-    database: 'weachieve_db',
+    host: process.env.DB_HOST || "localhost",
+    user: process.env.DB_USER || "root",
+    password: process.env.DB_PASSWORD || "",
+    database: process.env.DB_NAME || "weachieve_db",
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0
@@ -766,12 +765,12 @@ app.put('/api/challenges/:id', authMiddleware, async (req, res) => {
         // Build dynamic update query
         const fields = [];
         const values = [];
-        if (name)        { fields.push('name = ?');        values.push(name); }
+        if (name) { fields.push('name = ?'); values.push(name); }
         if (description !== undefined) { fields.push('description = ?'); values.push(description); }
-        if (category)    { fields.push('category = ?');    values.push(category); }
-        if (start_date)  { fields.push('start_date = ?');  values.push(start_date); }
-        if (end_date)    { fields.push('end_date = ?');    values.push(end_date); }
-        if (image_data)  { fields.push('image_data = ?');  values.push(image_data); }
+        if (category) { fields.push('category = ?'); values.push(category); }
+        if (start_date) { fields.push('start_date = ?'); values.push(start_date); }
+        if (end_date) { fields.push('end_date = ?'); values.push(end_date); }
+        if (image_data) { fields.push('image_data = ?'); values.push(image_data); }
         if (!fields.length) return res.status(400).json({ message: 'No fields to update' });
         values.push(challengeId, req.userId);
         await pool.query(
@@ -1595,12 +1594,14 @@ app.get('/api/coach/applications', authMiddleware, async (req, res) => {
              ORDER BY ca.sent_at DESC`,
             [req.userId]
         );
-        res.json({ applications: apps.map(a => ({
-            id: a.id, achieverId: a.achiever_id,
-            name: a.first_name + ' ' + a.last_name,
-            avatar: a.avatar_url || '👤',
-            message: a.message, status: a.status, sentAt: a.sent_at
-        }))});
+        res.json({
+            applications: apps.map(a => ({
+                id: a.id, achieverId: a.achiever_id,
+                name: a.first_name + ' ' + a.last_name,
+                avatar: a.avatar_url || '👤',
+                message: a.message, status: a.status, sentAt: a.sent_at
+            }))
+        });
     } catch (err) { res.status(500).json({ message: 'Error' }); }
 });
 

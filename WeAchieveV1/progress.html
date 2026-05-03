@@ -43,18 +43,46 @@ body{background:var(--surface);}
 .activity-nav { display: flex; align-items: center; gap: 1rem; }
 .activity-nav button { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 0.2rem 0.7rem; cursor: pointer; font-weight: bold; transition: all 0.2s; }
 .activity-nav button:hover { background: var(--surface2); border-color: var(--accent); color: var(--accent); }
-.cal-grid-wrapper { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-.cal-day-header { text-align: center; font-size: 0.72rem; font-weight: bold; color: var(--text-muted); padding: 0.3rem 0; font-family: var(--font); }
-.cal-day-cell { background: #fff; border: 1px solid var(--border); border-radius: 6px; min-height: 70px; max-height: 120px; padding: 0.3rem; display: flex; flex-direction: column; gap: 2px; transition: border-color 0.2s; overflow: hidden; }
-.cal-day-cell:hover { border-color: var(--accent-light); }
-.cal-day-cell.empty { background: transparent; border: none; }
-.cal-day-cell.today { border: 1.5px solid var(--accent); background: #f8fafc; }
-.cal-date-num { font-size: 0.7rem; font-weight: bold; margin-bottom: 0.2rem; color: var(--text-muted); font-family: var(--font); }
-.cal-item { font-size: 0.58rem; background: var(--surface); border: 1px solid var(--border); border-radius: 3px; padding: 0.15rem 0.3rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 0.2rem; line-height: 1.3; }
-.cal-item.todo { border-left: 2px solid var(--blue); }
-.cal-item.habit { border-left: 2px solid var(--gold); }
-.cal-item.pending { opacity: 0.4; filter: grayscale(100%); background: #f8fafc; border-left-color: #cbd5e1; }
-.cal-overflow { font-size: 0.55rem; color: var(--text-muted); font-family: var(--font); padding: 0.1rem 0.3rem; }
+.cal-container {
+  background: #fff;
+  border: 4px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 0.8rem;
+  box-shadow: var(--shadow);
+  position: relative;
+  overflow: hidden;
+}
+.cal-grid-wrapper { 
+  display: grid; 
+  grid-template-columns: repeat(7, 1fr); 
+  gap: 6px; 
+  position: relative;
+  background-size: cover;
+  background-position: center;
+  border-radius: 12px;
+  padding: 12px;
+  filter: saturate(1.25) contrast(1.1); /* Slightly more vivid and sharp */
+}
+.cal-grid-wrapper::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.25); /* Subtle white softening overlay */
+  border-radius: 12px;
+  z-index: 0;
+}
+.cal-day-header, .cal-day-cell { position: relative; z-index: 1; }
+.cal-day-header { text-align: center; font-size: 0.8rem; font-weight: 800; color: #fff; padding: 0.6rem 0; font-family: var(--font); text-transform: uppercase; letter-spacing: 1px; text-shadow: 0 1px 4px rgba(0,0,0,0.5); }
+.cal-day-cell { background: rgba(255, 255, 255, 0.35); border: 1px solid rgba(255,255,255,0.5); border-radius: 8px; min-height: 90px; max-height: 140px; padding: 0.5rem; display: flex; flex-direction: column; gap: 4px; transition: all 0.2s; overflow: hidden; backdrop-filter: blur(1px); }
+.cal-day-cell:hover { border-color: #fff; background: rgba(255, 255, 255, 0.6); transform: translateY(-3px); z-index: 10; box-shadow: 0 8px 20px rgba(0,0,0,0.15); }
+.cal-day-cell.empty { background: transparent; border: none; backdrop-filter: none; }
+.cal-day-cell.today { border: 3px solid var(--accent); background: rgba(255, 255, 255, 0.5); }
+.cal-date-num { font-size: 0.9rem; font-weight: 800; margin-bottom: 0.4rem; color: #fff; font-family: var(--font); text-shadow: 0 1px 3px rgba(0,0,0,0.7); }
+.cal-item { font-size: 0.62rem; background: #fff; border: 1px solid var(--border); border-radius: 4px; padding: 0.2rem 0.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 0.4rem; font-weight: 700; color: #1e293b; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+.cal-item.todo { border-left: 3px solid var(--blue); }
+.cal-item.habit { border-left: 3px solid var(--gold); }
+.cal-item.pending { opacity: 0.75; background: rgba(255, 255, 255, 0.7); }
+.cal-overflow { font-size: 0.65rem; color: #fff; font-family: var(--font); padding: 0.2rem 0.5rem; font-weight: 800; text-shadow: 0 1px 3px rgba(0,0,0,0.7); }
 
 /* ── MONTHS GRID — 3 columns ── */
 .months-heading{font-family:var(--font);font-size:1.1rem;font-weight:800;text-align:center;margin-bottom:1.25rem;}
@@ -118,7 +146,9 @@ body{background:var(--surface);}
         </div>
       </div>
       <div style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1rem;">Shows your completed Habits and Daily To-Dos for the selected month.</div>
-      <div class="cal-grid-wrapper" id="activityGrid"></div>
+      <div class="cal-container">
+        <div class="cal-grid-wrapper" id="activityGrid"></div>
+      </div>
     </div>
   </div>
 
@@ -234,6 +264,12 @@ function renderActivityCalendar() {
   
   const grid = document.getElementById('activityGrid');
   if(!grid) return;
+
+  // Apply monthly background
+  const monthName = MONTH_NAMES[month];
+  if (MONTH_IMGS[monthName]) {
+    grid.style.backgroundImage = `url("${MONTH_IMGS[monthName]}")`;
+  }
   
   let html = '';
   const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
