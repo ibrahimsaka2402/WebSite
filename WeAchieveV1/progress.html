@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="style.css">
 <style>
 body{background:var(--surface);}
-.page-wrap{padding:1.25rem;max-width:1400px;margin:0 auto;}
+.page-wrap{padding:1.25rem;max-width:1600px;margin:0 auto;}
 .top-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.1rem;margin-bottom:1.5rem;}
 .section-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.4rem;}
 .sec-title{font-family:var(--font);font-size:1rem;font-weight:700;margin-bottom:.9rem;display:flex;align-items:center;gap:.5rem;}
@@ -25,21 +25,36 @@ body{background:var(--surface);}
 .t-cell:hover{transform:scale(1.3);}
 .chart-canvas{width:100%;height:160px;}
 
+/* ── Day Detail Popup ── */
+.day-popup-overlay { position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s; }
+.day-popup-overlay.open { opacity:1;pointer-events:all; }
+.day-popup { background:#fff;border-radius:14px;padding:1.25rem;width:360px;max-width:95vw;max-height:80vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.18);transform:scale(.95);transition:transform .2s; }
+.day-popup-overlay.open .day-popup { transform:scale(1); }
+.day-popup-header { display:flex;align-items:center;justify-content:space-between;margin-bottom:.85rem; }
+.day-popup-title { font-family:var(--font);font-size:1rem;font-weight:700; }
+.day-popup-close { background:none;border:none;cursor:pointer;font-size:1.1rem;color:var(--text-muted);padding:.2rem; }
+.day-popup-item { display:flex;align-items:center;gap:.55rem;padding:.5rem .6rem;border-radius:8px;margin-bottom:.35rem;font-size:.82rem;font-family:var(--font-body); }
+.day-popup-item.todo { background:#eff6ff;border-left:3px solid var(--blue); }
+.day-popup-item.habit { background:#fffbeb;border-left:3px solid var(--gold); }
+.day-popup-item.done-item { opacity:.6;text-decoration:line-through; }
+.day-popup-empty { font-size:.82rem;color:var(--text-muted);text-align:center;padding:1rem 0;font-style:italic; }
+
 /* ── ACTIVITY CALENDAR ── */
 .activity-nav { display: flex; align-items: center; gap: 1rem; }
 .activity-nav button { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 0.2rem 0.7rem; cursor: pointer; font-weight: bold; transition: all 0.2s; }
 .activity-nav button:hover { background: var(--surface2); border-color: var(--accent); color: var(--accent); }
-.cal-grid-wrapper { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
-.cal-day-header { text-align: center; font-size: 0.75rem; font-weight: bold; color: var(--text-muted); padding: 0.4rem 0; font-family: var(--font); }
-.cal-day-cell { background: #fff; border: 1px solid var(--border); border-radius: 8px; min-height: 90px; padding: 0.4rem; display: flex; flex-direction: column; gap: 0.25rem; transition: border-color 0.2s; }
+.cal-grid-wrapper { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-day-header { text-align: center; font-size: 0.72rem; font-weight: bold; color: var(--text-muted); padding: 0.3rem 0; font-family: var(--font); }
+.cal-day-cell { background: #fff; border: 1px solid var(--border); border-radius: 6px; min-height: 70px; max-height: 120px; padding: 0.3rem; display: flex; flex-direction: column; gap: 2px; transition: border-color 0.2s; overflow: hidden; }
 .cal-day-cell:hover { border-color: var(--accent-light); }
 .cal-day-cell.empty { background: transparent; border: none; }
 .cal-day-cell.today { border: 1.5px solid var(--accent); background: #f8fafc; }
-.cal-date-num { font-size: 0.75rem; font-weight: bold; margin-bottom: 0.3rem; color: var(--text-muted); font-family: var(--font); }
-.cal-item { font-size: 0.65rem; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 0.2rem 0.4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 0.25rem; }
-.cal-item.todo { border-left: 3px solid var(--blue); }
-.cal-item.habit { border-left: 3px solid var(--gold); }
-.cal-item.pending { opacity: 0.45; filter: grayscale(100%); background: #f8fafc; border-left-color: #cbd5e1; }
+.cal-date-num { font-size: 0.7rem; font-weight: bold; margin-bottom: 0.2rem; color: var(--text-muted); font-family: var(--font); }
+.cal-item { font-size: 0.58rem; background: var(--surface); border: 1px solid var(--border); border-radius: 3px; padding: 0.15rem 0.3rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 0.2rem; line-height: 1.3; }
+.cal-item.todo { border-left: 2px solid var(--blue); }
+.cal-item.habit { border-left: 2px solid var(--gold); }
+.cal-item.pending { opacity: 0.4; filter: grayscale(100%); background: #f8fafc; border-left-color: #cbd5e1; }
+.cal-overflow { font-size: 0.55rem; color: var(--text-muted); font-family: var(--font); padding: 0.1rem 0.3rem; }
 
 /* ── MONTHS GRID — 3 columns ── */
 .months-heading{font-family:var(--font);font-size:1.1rem;font-weight:800;text-align:center;margin-bottom:1.25rem;}
@@ -92,7 +107,7 @@ body{background:var(--surface);}
 </nav>
 
 <div class="page-wrap">
-  <div class="top-grid" style="grid-template-columns: 1fr;">
+  <div class="top-grid" style="grid-template-columns: 1fr; overflow-x: hidden;">
     <div class="section-card full-width">
       <div class="sec-title" style="justify-content: space-between;">
         <span>📅 Monthly Activity Calendar</span>
@@ -263,10 +278,33 @@ function renderActivityCalendar() {
       });
     } catch(e) {}
     
+    // Count items and limit to 3 visible, show "+N more"
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = completedItemsHtml;
+    const allItems = [...tempDiv.children];
+    const maxShow = 3;
+    const visibleHtml = allItems.slice(0, maxShow).map(el => el.outerHTML).join('');
+    const extraCount = allItems.length - maxShow;
+    const overflowHtml = extraCount > 0
+      ? `<div class="cal-overflow" style="color:#6366f1;font-weight:700;cursor:pointer;">+${extraCount} more</div>`
+      : '';
+
+    // Store all items as data attribute for popup (encode as JSON)
+    const allItemsData = allItems.map(el => ({
+      type: el.classList.contains('todo') ? 'todo' : 'habit',
+      done: !el.classList.contains('pending'),
+      name: el.textContent.replace('📋','').replace('🔄','').trim()
+    }));
+
+    const dateLabel = `${MONTH_NAMES[month]} ${day}, ${year}`;
+    const dataAttr = encodeURIComponent(JSON.stringify(allItemsData));
+
     html += `
-      <div class="cal-day-cell ${isToday ? 'today' : ''}">
+      <div class="cal-day-cell ${isToday ? 'today' : ''}"
+           style="cursor:${allItems.length?'pointer':'default'};"
+           onclick="openDayPopup('${dateLabel}', '${dataAttr}')">
         <div class="cal-date-num">${day}</div>
-        ${completedItemsHtml}
+        ${visibleHtml}${overflowHtml}
       </div>`;
   }
   
@@ -431,6 +469,58 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape')closeGoalModal();
   if(e.key==='Enter'&&document.getElementById('goalModal').classList.contains('open'))submitGoal();
 });
+
+// ── Day detail popup ──
+function openDayPopup(dateLabel, encodedItems) {
+  if (!encodedItems || encodedItems === 'undefined') return;
+  let items = [];
+  try { items = JSON.parse(decodeURIComponent(encodedItems)); } catch(e) { return; }
+  if (!items.length) return; // Don't open empty popup
+
+  document.getElementById('dayPopupTitle').textContent = '📅 ' + dateLabel;
+  const body = document.getElementById('dayPopupBody');
+
+  if (!items.length) {
+    body.innerHTML = '<div class="day-popup-empty">No tasks or habits for this day.</div>';
+  } else {
+    const todos = items.filter(i => i.type === 'todo');
+    const habits = items.filter(i => i.type === 'habit');
+    let html = '';
+    if (todos.length) {
+      html += `<div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);margin-bottom:.4rem;font-family:var(--font);">📋 Tasks (${todos.length})</div>`;
+      html += todos.map(t => `
+        <div class="day-popup-item todo ${t.done?'done-item':''}">
+          <span>${t.done ? '✅' : '⬜'}</span>
+          <span>${t.name}</span>
+        </div>`).join('');
+    }
+    if (habits.length) {
+      html += `<div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);margin:.75rem 0 .4rem;font-family:var(--font);">🔄 Habits (${habits.length})</div>`;
+      html += habits.map(h => `
+        <div class="day-popup-item habit ${h.done?'done-item':''}">
+          <span>${h.done ? '✅' : '⬜'}</span>
+          <span>${h.name}</span>
+        </div>`).join('');
+    }
+    body.innerHTML = html;
+  }
+  document.getElementById('dayPopupOverlay').classList.add('open');
+}
+function closeDayPopup() {
+  document.getElementById('dayPopupOverlay').classList.remove('open');
+}
+document.addEventListener('keydown', e => { if(e.key==='Escape') closeDayPopup(); });
 </script>
+<!-- DAY DETAIL POPUP -->
+<div class="day-popup-overlay" id="dayPopupOverlay" onclick="if(event.target===this)closeDayPopup()">
+  <div class="day-popup">
+    <div class="day-popup-header">
+      <div class="day-popup-title" id="dayPopupTitle"></div>
+      <button class="day-popup-close" onclick="closeDayPopup()">✕</button>
+    </div>
+    <div id="dayPopupBody"></div>
+  </div>
+</div>
+
 </body>
 </html>

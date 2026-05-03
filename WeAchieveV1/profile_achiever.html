@@ -2668,10 +2668,33 @@
     let aiInitialized = false;
 
     function toggleAIPanel() {
+      // AI Coach is a Premium feature
+      const u = getUser();
+      if (!u?.isPremium && u?.role !== 'coach') {
+        showToast('⭐ AI Coach is a Premium feature. Upgrade in Settings to unlock it!', 'error');
+        const panel = document.getElementById('aiPanel');
+        aiOpen = !aiOpen;
+        panel.classList.toggle('open', aiOpen);
+        if (aiOpen) {
+          document.getElementById('aiMessages').innerHTML = `
+            <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:1rem;padding:1.5rem;text-align:center;">
+              <div style="font-size:2.5rem;">⭐</div>
+              <div style="font-family:var(--font);font-size:.95rem;font-weight:700;">Unlock AI Coach</div>
+              <div style="font-size:.82rem;color:var(--text-muted);line-height:1.6;">The WeAchieve AI Coach creates personalised plans, schedules tasks across days, and helps you stay on track. Available on Premium.</div>
+              <a href="settings.html" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border:none;border-radius:10px;padding:.65rem 1.5rem;font-family:var(--font);font-size:.85rem;font-weight:700;cursor:pointer;text-decoration:none;margin-top:.5rem;">⭐ Upgrade to Premium</a>
+            </div>`;
+          document.getElementById('aiChips').innerHTML = '';
+          document.getElementById('aiInput').disabled = true;
+          document.getElementById('aiSendBtn').disabled = true;
+        }
+        return;
+      }
       aiOpen = !aiOpen;
       document.getElementById('aiPanel').classList.toggle('open', aiOpen);
       if (aiOpen && !aiInitialized) {
         aiInitialized = true;
+        document.getElementById('aiInput').disabled = false;
+        document.getElementById('aiSendBtn').disabled = false;
         initAIChat();
       }
     }
@@ -2757,7 +2780,15 @@
         processAIReply(reply);
       } catch (e) {
         hideTyping();
-        addAIMessage('bot', '⚠️ I\'m having trouble connecting right now. Please check your internet or try again in a moment.');
+        const errMsg = e.message || '';
+        let userMsg = '⚠️ ';
+        if (errMsg.includes('404')) userMsg += 'AI endpoint not found. Make sure you are using the latest server.js and restart it.';
+        else if (errMsg.includes('401') || errMsg.includes('403')) userMsg += 'Login expired. Please refresh the page and log in again.';
+        else if (errMsg.includes('429')) userMsg += 'API rate limit reached. Please wait 1 minute and try again.';
+        else if (errMsg.includes('500')) userMsg += 'Server error. Check GEMINI_API_KEY in backend/.env and restart node server.js.';
+        else if (errMsg.includes('Failed to fetch') || errMsg.includes('NetworkError')) userMsg += 'Cannot reach server. Make sure node server.js is running on port 5000.';
+        else userMsg += 'Having trouble connecting. Please try again in a moment.';
+        addAIMessage('bot', userMsg);
         console.error('AI error:', e);
       }
       document.getElementById('aiSendBtn').disabled = false;
@@ -2991,10 +3022,13 @@ CRITICAL RULES:
         ${sections.join('')}
         ${challengeToggle}
         ${plan.advice?`<div style="font-size:.73rem;color:var(--text-muted);margin-top:.5rem;font-style:italic;line-height:1.4;padding:.4rem .6rem;background:var(--surface);border-radius:6px;border-left:3px solid #a78bfa;">"${plan.advice}"</div>`:''}
-        <div class="ai-plan-approve" style="margin-top:.85rem;display:flex;gap:.5rem;">
-          <button class="ai-approve-btn confirm" style="flex:2;" onclick="approvePlan()">✅ Approve & Add to Board</button>
+        <div class="ai-plan-approve" style="margin-top:.85rem;display:flex;gap:.5rem;flex-wrap:wrap;">
+          <button class="ai-approve-btn confirm" style="flex:2;min-width:160px;" onclick="approvePlan()">✅ Approve & Add to Board</button>
           <button class="ai-approve-btn reject" style="flex:1;" onclick="rejectPlan()">✗ Discard</button>
         </div>
+        <button onclick="approveAndPublishChallenge()" style="width:100%;margin-top:.45rem;padding:.5rem;background:linear-gradient(135deg,#ede9fe,#e0e7ff);border:1.5px solid #a78bfa;border-radius:8px;font-size:.78rem;font-weight:700;font-family:var(--font);cursor:pointer;color:#5b21b6;transition:all .2s;">
+          🏆 Approve + Publish as Community Challenge
+        </button>
       </div>`;
 
       const msgs = document.getElementById('aiMessages');
@@ -3163,6 +3197,14 @@ CRITICAL RULES:
       addAIMessage('bot', `🎉 Done! I've added ${added} item${added!==1?'s':''}${daysCount} to your board${addChallenge&&plan.challengeName?' and created the "'+plan.challengeName+'" community challenge':''}.\n\nYour tasks will appear automatically each day as scheduled. You can navigate to future dates using the ‹ › arrows on your To-Do list. Good luck — you've got this! 💪`);
       renderAIChips(['How do I stay consistent? 🔄', 'What should I do first? 🎯', 'Set another goal 🚀']);
       showToast('✅ AI plan applied! ' + added + ' items scheduled.');
+    }
+
+    // ── Approve + publish as challenge in one click ──
+    async function approveAndPublishChallenge() {
+      if (!pendingPlan) return;
+      const chk = document.getElementById('addToChallengeCheck');
+      if (chk) chk.checked = true;
+      await approvePlan();
     }
 
     // ── Reject plan ──

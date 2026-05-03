@@ -10,6 +10,20 @@ const { OAuth2Client } = require('google-auth-library');
 const GOOGLE_CLIENT_ID = '1022427267818-8cif5fgv8it5f4esg5bm6dll8las0bek.apps.googleusercontent.com';
 const googleClient = new OAuth2Client(GOOGLE_CLIENT_ID);
 
+// ── Gemini AI initialized at startup (before routes) ──
+let ai = null;
+try {
+    const { GoogleGenAI } = require('@google/genai');
+    if (process.env.GEMINI_API_KEY) {
+        ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+        console.log('✅ Gemini AI ready.');
+    } else {
+        console.warn('⚠️  GEMINI_API_KEY missing in .env — AI will not work.');
+    }
+} catch (e) {
+    console.warn('⚠️  Gemini SDK error:', e.message);
+}
+
 const app = express();
 const http = require('http');
 const server = http.createServer(app);
@@ -1723,38 +1737,47 @@ app.get('/api/coach/achiever/:achieverId/board', authMiddleware, async (req, res
 app.post('/api/ai/chat', authMiddleware, async (req, res) => {
     try {
         const { messages, system } = req.body;
-        // Use existing Gemini AI if available
+        if (!messages || !Array.isArray(messages)) {
+            return res.status(400).json({ message: 'messages array is required' });
+        }
+        console.log(`AI request from user ${req.userId}, ai ready: ${!!ai}`);
+
         if (ai) {
             const contents = messages.map(msg => ({
                 role: msg.role === 'assistant' ? 'model' : 'user',
                 parts: [{ text: msg.content }]
             }));
             const response = await ai.models.generateContent({
-                model: 'gemini-2.5-flash',
+                model: 'gemini-1.5-flash',
                 contents,
-                config: { systemInstruction: system }
+                config: { systemInstruction: system || 'You are a helpful assistant.' }
             });
-            return res.json({ content: [{ type: 'text', text: response.text }] });
+            const text = response.text || '';
+            console.log(`AI responded: ${text.length} chars`);
+            return res.json({ content: [{ type: 'text', text }] });
         }
-        // Fallback: Anthropic SDK if key provided
+
+        // Fallback: Anthropic
         const anthropicKey = process.env.ANTHROPIC_API_KEY;
         if (anthropicKey) {
             const response = await fetch('https://api.anthropic.com/v1/messages', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'x-api-key': anthropicKey,
-                    'anthropic-version': '2023-06-01'
-                },
+                headers: { 'Content-Type': 'application/json', 'x-api-key': anthropicKey, 'anthropic-version': '2023-06-01' },
                 body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 1000, system, messages })
             });
             const data = await response.json();
             return res.json(data);
         }
-        res.json({ content: [{ type: 'text', text: 'AI assistant is not configured. Please add GEMINI_API_KEY or ANTHROPIC_API_KEY to your .env file.' }] });
+
+        console.warn('No AI API key configured');
+        res.json({ content: [{ type: 'text', text: 'AI not configured. Add GEMINI_API_KEY to backend/.env and restart.' }] });
     } catch (err) {
-        console.error('AI chat error:', err);
-        res.status(500).json({ message: 'AI assistant is busy, please try again' });
+        const msg = err.message || JSON.stringify(err) || 'unknown';
+        console.error('AI chat error:', msg);
+        if (err.status === 429 || msg.includes('quota') || msg.includes('RESOURCE_EXHAUSTED')) {
+            return res.status(429).json({ message: 'API quota reached. Please wait 1 minute.' });
+        }
+        res.status(500).json({ message: 'AI error: ' + msg.substring(0, 120) });
     }
 });
 
@@ -1777,18 +1800,7 @@ server.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
     console.log(`Connecting to MySQL database... Make sure your database is running.`);
 });
-// routes/ai.js
-let ai;
-try {
-    const { GoogleGenAI } = require('@google/genai');
-    if (process.env.GEMINI_API_KEY) {
-        ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-    } else {
-        console.warn("WARNING: GEMINI_API_KEY environment variable is missing. AI chatbot may not work.");
-    }
-} catch (e) {
-    console.warn("Error loading Gemini SDK:", e.message);
-}
+// AI initialized at top of file
 
 app.post('/chat', authMiddleware, async (req, res) => {
     try {
@@ -1803,7 +1815,7 @@ app.post('/chat', authMiddleware, async (req, res) => {
         }));
 
         const response = await ai.models.generateContent({
-            model: "gemini-2.5-flash",
+            model: "gemini-1.5-flash",
             contents: contents,
             config: {
                 systemInstruction: system
