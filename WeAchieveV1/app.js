@@ -2,7 +2,7 @@
 // WeAchieve — Shared App State, Utilities & API Layer
 // ═══════════════════════════════════════════════
 
-const API_BASE = 'http://localhost:5000/api';
+const API_BASE = '/api';
 
 // ── Auth helpers ──
 function getToken()    { return localStorage.getItem('wa_token'); }
@@ -19,7 +19,7 @@ function initGlobalSocket() {
   if (!isLoggedIn()) return;
   
   // Connect to the backend
-  globalSocket = io('http://localhost:5000');
+  globalSocket = io('/');
   
   const u = getUser();
   if (u) {

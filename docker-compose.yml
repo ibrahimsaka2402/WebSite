@@ -10,6 +10,7 @@ services:
       - "3307:3306"
     volumes:
       - mysql_data:/var/lib/mysql
+      - ./backend/db.sql:/docker-entrypoint-initdb.d/init.sql
 
   backend:
     build: ./backend
@@ -17,10 +18,11 @@ services:
     restart: always
     ports:
       - "5000:5000"
+    env_file:
+      - ./backend/.env
     environment:
       DB_HOST: database
       DB_USER: root
-      DB_PASSWORD: 1234
       DB_NAME: weachieve_db
     depends_on:
       - database
@@ -30,7 +32,7 @@ services:
     container_name: weachieve-frontend
     restart: always
     ports:
-      - "3000:80"
+      - "80:80"
     depends_on:
       - backend
 

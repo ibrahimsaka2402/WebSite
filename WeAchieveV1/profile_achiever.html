@@ -1480,10 +1480,10 @@
     </div>
   </div>
 
-  <script src="http://localhost:5000/socket.io/socket.io.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
   <script src="app.js"></script>
   <script>
-    const API = 'http://localhost:5000/api';
+    const API = '/api';
 
     // ── Role guard: redirect coaches to their own page ──
     (function () {
@@ -2343,7 +2343,7 @@
       if ((u.streak || 0) >= 7) parts.push('🔥 Legendary Consistency');
       // Rank badge — fetch top 25 from server to find position
       try {
-        const res = await fetch('http://localhost:5000/api/users', { headers: { 'Authorization': 'Bearer ' + getToken() } });
+        const res = await fetch('/api/users', { headers: { 'Authorization': 'Bearer ' + getToken() } });
         if (res.ok) {
           const d = await res.json();
           const sorted = (d.users || []).sort((a, b) => (b.pts||0) - (a.pts||0)).slice(0, 25);
@@ -2847,7 +2847,7 @@ CRITICAL RULES:
 - When user confirms they want a plan (says yes, create plan, go ahead etc.), generate the JSON immediately.`;
 
       // Proxy through backend — Gemini API key stays in .env on server
-      const response = await fetch('http://localhost:5000/api/ai/chat', {
+      const response = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -3076,7 +3076,7 @@ CRITICAL RULES:
         renderTodos();
         // Save today's scheduled tasks to backend
         plan.scheduledTasks.filter(t => (t.dayOffset||0) === 0).forEach(t => {
-          fetch('http://localhost:5000/api/todos', {
+          fetch('/api/todos', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
             body: JSON.stringify({ name: t.name, time: t.time||'', priority: t.priority||'medium', todo_date: today.toISOString().split('T')[0] })
@@ -3098,7 +3098,7 @@ CRITICAL RULES:
         for (const g of plan.weeklyGoals) {
           weeklyGoals.push({ id: nextId++, name: g.name, done: false, fromAI: true });
           added++;
-          fetch('http://localhost:5000/api/goals', {
+          fetch('/api/goals', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
             body: JSON.stringify({ name: g.name, month, year, type: 'weekly' })
@@ -3113,7 +3113,7 @@ CRITICAL RULES:
         for (const g of plan.monthlyGoals) {
           monthlyGoals.push({ id: nextId++, name: g.name, done: false, fromAI: true });
           added++;
-          fetch('http://localhost:5000/api/goals', {
+          fetch('/api/goals', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
             body: JSON.stringify({ name: g.name, month, year, type: 'monthly' })
@@ -3128,7 +3128,7 @@ CRITICAL RULES:
           habits.push({ id: nextId++, name: h.name, target: h.target||0, current:0, unit: h.unit||'', done:false, fromAI:true });
           added++;
           // Save to backend so habits persist across page reloads
-          fetch('http://localhost:5000/api/habits', {
+          fetch('/api/habits', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
             body: JSON.stringify({
@@ -3152,7 +3152,7 @@ CRITICAL RULES:
         const endDate = new Date(today.getTime() + (plan.durationDays||30)*86400000);
         const fmt = d => d.toISOString().split('T')[0];
         try {
-          const res = await fetch('http://localhost:5000/api/challenges', {
+          const res = await fetch('/api/challenges', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
             body: JSON.stringify({
@@ -3186,7 +3186,7 @@ CRITICAL RULES:
       }
 
       // Backend: save full plan
-      fetch('http://localhost:5000/api/ai/apply-plan', {
+      fetch('/api/ai/apply-plan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
         body: JSON.stringify(plan)
@@ -3266,7 +3266,7 @@ CRITICAL RULES:
       if (!name) { showToast('Please enter a challenge name.', 'error'); return; }
 
       try {
-        const res = await fetch('http://localhost:5000/api/challenges/' + editingChallengeId, {
+        const res = await fetch('/api/challenges/' + editingChallengeId, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
           body: JSON.stringify({

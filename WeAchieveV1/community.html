@@ -595,11 +595,11 @@
     </div>
   </div>
 
-  <script src="http://localhost:5000/socket.io/socket.io.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
   <script src="app.js"></script>
   <script>
-    const API = 'http://localhost:5000/api';
-    const socket = io('http://localhost:5000');
+    const API = '/api';
+    const socket = io('/');
 
     // ── Challenge data ──
     let allChallenges = [];
@@ -822,7 +822,7 @@
       const u = communityUsers.find(x => x.id === selectedUserId); if (!u) return;
 
       try {
-        const res = await fetch('http://localhost:5000/api/friends/request', {
+        const res = await fetch('/api/friends/request', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
           body: JSON.stringify({ toUserId: selectedUserId })
@@ -953,7 +953,7 @@
         }
       }
       // Also try backend and merge
-      fetch('http://localhost:5000/api/coach/availability', {
+      fetch('/api/coach/availability', {
         headers: {'Authorization': 'Bearer ' + getToken()}
       }).then(r => r.ok ? r.json() : null).then(d => {
         if(d?.coaches?.length){
@@ -1141,7 +1141,7 @@
       localStorage.setItem('wa_coaches_updated',Date.now()+'');
       // Backend
       try{
-        const res = await fetch('http://localhost:5000/api/coach/apply', {
+        const res = await fetch('/api/coach/apply', {
           method: 'POST',
           headers: {'Content-Type':'application/json','Authorization':'Bearer '+getToken()},
           body: JSON.stringify({coachId: applyingToCoachId, message: msg})
