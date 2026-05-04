@@ -1472,7 +1472,8 @@
     <div class="coach-popup" style="width:500px;max-width:96vw;">
       <button class="close-x" onclick="closeFindCoachModal()">✕</button>
       <h3 style="font-family:var(--font);font-size:1rem;font-weight:700;margin-bottom:.8rem;">🔍 Koç Bul</h3>
-      <p style="font-size:.8rem;color:var(--text-muted);margin-bottom:.8rem;">Aşağıdaki koçlardan birine istek gönderin. Kabul ederlerse koçunuz olur.</p>
+      <p style="font-size:.8rem;color:var(--text-muted);margin-bottom:.8rem;">Aşağıdaki koçlardan birine istek gönderin.
+        Kabul ederlerse koçunuz olur.</p>
       <div id="coachSearchList" style="max-height:360px;overflow-y:auto;"></div>
       <div style="margin-top:.8rem;text-align:right;">
         <button class="btn btn-outline btn-sm" onclick="closeFindCoachModal()">Kapat</button>
@@ -1481,9 +1482,9 @@
   </div>
 
   <script src="http://localhost:5000/socket.io/socket.io.js"></script>
-  <script src="app.js?v=2"></script>
+  <script src="app.js"></script>
   <script>
-    const API = 'http://localhost:5000/api';
+    const API = '/api';
 
     // ── Role guard: redirect coaches to their own page ──
     (function () {
@@ -1581,7 +1582,7 @@
         } else {
           myCoach = null;
         }
-      } catch(e) { myCoach = null; }
+      } catch (e) { myCoach = null; }
       renderCoachCard();
     }
 
@@ -1863,12 +1864,12 @@
     function toggleHabit(id) {
       const h = habits.find(x => x.id === id); if (!h) return;
       h.done = !h.done;
-      
+
       // Log habit completion for the progress calendar
       const today = new Date();
       const logKey = 'wa_habit_log_' + today.getFullYear() + '_' + (today.getMonth() + 1) + '_' + today.getDate();
       let dailyLog = [];
-      try { dailyLog = JSON.parse(localStorage.getItem(logKey) || '[]'); } catch(e){}
+      try { dailyLog = JSON.parse(localStorage.getItem(logKey) || '[]'); } catch (e) { }
       if (h.done) {
         if (!dailyLog.includes(h.name)) dailyLog.push(h.name);
       } else {
@@ -2236,7 +2237,7 @@
         // Also get pending requests sent by this user
         allCoaches = (data.users || []).filter(u => u.role === 'coach' || u.avatar === '👨‍🏫');
         renderCoachSearchList(allCoaches, friendIds);
-      } catch(e) {
+      } catch (e) {
         document.getElementById('coachSearchList').innerHTML = '<div style="text-align:center;padding:1rem;color:var(--text-muted);">Yüklenemedi</div>';
       }
     }
@@ -2252,7 +2253,7 @@
         list.innerHTML = '<div style="text-align:center;padding:1rem;color:var(--text-muted);font-size:.85rem;">Koç bulunamadı</div>';
         return;
       }
-      
+
       let html = coaches.map(c => {
         const isConnected = connectedIds && connectedIds.has(c.id);
         return `<div style="display:flex;align-items:center;justify-content:space-between;padding:.65rem;background:var(--surface);border-radius:8px;margin-bottom:.5rem;">
@@ -2306,7 +2307,7 @@
           btn.textContent = d.message || 'Hata';
           btn.disabled = false;
         }
-      } catch(e) {
+      } catch (e) {
         btn.textContent = 'Hata';
         btn.disabled = false;
       }
@@ -2378,17 +2379,17 @@
       if ((u.streak || 0) >= 7) parts.push('🔥 Legendary Consistency');
       // Rank badge — fetch top 25 from server to find position
       try {
-        const res = await fetch('http://localhost:5000/api/users', { headers: { 'Authorization': 'Bearer ' + getToken() } });
+        const res = await fetch('/api/users', { headers: { 'Authorization': 'Bearer ' + getToken() } });
         if (res.ok) {
           const d = await res.json();
-          const sorted = (d.users || []).sort((a, b) => (b.pts||0) - (a.pts||0)).slice(0, 25);
+          const sorted = (d.users || []).sort((a, b) => (b.pts || 0) - (a.pts || 0)).slice(0, 25);
           const pos = sorted.findIndex(x => x.id === u.id);
           if (pos >= 0) {
             const rb = getRankBadge(pos);
             parts.unshift(rb.emoji + ' ' + rb.label);
           }
         }
-      } catch(e) {}
+      } catch (e) { }
       // Custom badges
       const custom = (u.badges || []);
       if (custom.length) parts.push(custom.join(' '));
@@ -2882,7 +2883,7 @@ CRITICAL RULES:
 - When user confirms they want a plan (says yes, create plan, go ahead etc.), generate the JSON immediately.`;
 
       // Proxy through backend — Gemini API key stays in .env on server
-      const response = await fetch('http://localhost:5000/api/ai/chat', {
+      const response = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -2971,7 +2972,7 @@ CRITICAL RULES:
     // ── Show plan preview card ──
     function showAIPlan(plan) {
       const sections = [];
-      const today = new Date(); today.setHours(0,0,0,0);
+      const today = new Date(); today.setHours(0, 0, 0, 0);
 
       // ── Scheduled tasks timeline ──
       if (plan.scheduledTasks?.length) {
@@ -2986,15 +2987,15 @@ CRITICAL RULES:
         Object.entries(byWeek).forEach(([week, tasks]) => {
           const taskItems = tasks.map(t => {
             const taskDate = new Date(today.getTime() + t.dayOffset * 86400000);
-            const dateStr = taskDate.toLocaleDateString('en-GB', { day:'numeric', month:'short' });
-            const priorityColor = t.priority==='high'?'#ef4444':t.priority==='low'?'#22c55e':'#f59e0b';
+            const dateStr = taskDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+            const priorityColor = t.priority === 'high' ? '#ef4444' : t.priority === 'low' ? '#22c55e' : '#f59e0b';
             return `<div class="ai-plan-item" style="margin-bottom:.3rem;">
               <span class="item-tag tag-todo" style="min-width:70px;text-align:center;">${dateStr}</span>
               <div style="flex:1;">
-                <div style="font-size:.78rem;font-weight:600;">${t.name}${t.time?' · '+t.time:''}</div>
-                ${t.description?`<div style="font-size:.7rem;color:var(--text-muted);margin-top:.1rem;">${t.description}</div>`:''}
+                <div style="font-size:.78rem;font-weight:600;">${t.name}${t.time ? ' · ' + t.time : ''}</div>
+                ${t.description ? `<div style="font-size:.7rem;color:var(--text-muted);margin-top:.1rem;">${t.description}</div>` : ''}
               </div>
-              <span style="font-size:.62rem;font-weight:700;color:${priorityColor};text-transform:uppercase;">${t.priority||'medium'}</span>
+              <span style="font-size:.62rem;font-weight:700;color:${priorityColor};text-transform:uppercase;">${t.priority || 'medium'}</span>
             </div>`;
           }).join('');
           timelineHtml += `<div style="margin-bottom:.5rem;">
@@ -3003,13 +3004,13 @@ CRITICAL RULES:
           </div>`;
         });
         sections.push(`<div class="ai-plan-section">
-          <div class="ai-plan-section-lbl">📋 Scheduled Tasks — ${plan.durationDays||30} day plan</div>
+          <div class="ai-plan-section-lbl">📋 Scheduled Tasks — ${plan.durationDays || 30} day plan</div>
           <div style="max-height:220px;overflow-y:auto;padding-right:.25rem;">${timelineHtml}</div>
         </div>`);
       } else if (plan.dailyTodos?.length) {
         // Fallback for old format
         const items = plan.dailyTodos.map(t =>
-          `<div class="ai-plan-item"><span class="item-tag tag-todo">Today</span><span>${t.name}${t.time?' · '+t.time:''}</span></div>`
+          `<div class="ai-plan-item"><span class="item-tag tag-todo">Today</span><span>${t.name}${t.time ? ' · ' + t.time : ''}</span></div>`
         ).join('');
         sections.push(`<div class="ai-plan-section"><div class="ai-plan-section-lbl">📋 Daily Tasks</div>${items}</div>`);
       }
@@ -3028,7 +3029,7 @@ CRITICAL RULES:
       }
       if (plan.habits?.length) {
         const items = plan.habits.map(h =>
-          `<div class="ai-plan-item"><span class="item-tag tag-habit">Habit</span><span>${h.name}${h.target?' · '+h.target+' '+h.unit:''}</span></div>`
+          `<div class="ai-plan-item"><span class="item-tag tag-habit">Habit</span><span>${h.name}${h.target ? ' · ' + h.target + ' ' + h.unit : ''}</span></div>`
         ).join('');
         sections.push(`<div class="ai-plan-section"><div class="ai-plan-section-lbl">🔄 Daily Habits</div>${items}</div>`);
       }
@@ -3042,8 +3043,8 @@ CRITICAL RULES:
           </label>
         </div>` : '';
 
-      const totalItems = (plan.scheduledTasks||plan.dailyTodos||[]).length +
-        (plan.habits||[]).length + (plan.weeklyGoals||[]).length + (plan.monthlyGoals||[]).length;
+      const totalItems = (plan.scheduledTasks || plan.dailyTodos || []).length +
+        (plan.habits || []).length + (plan.weeklyGoals || []).length + (plan.monthlyGoals || []).length;
 
       const cardHtml = `<div class="ai-plan-card">
         <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.25rem;">
@@ -3051,12 +3052,12 @@ CRITICAL RULES:
           <h4 style="margin:0;font-size:.9rem;">AI Plan Preview</h4>
         </div>
         <div style="background:linear-gradient(135deg,#6366f1,#8b5cf6);border-radius:8px;padding:.5rem .75rem;margin-bottom:.75rem;color:#fff;">
-          <div style="font-size:.82rem;font-weight:700;">${plan.summary||'Your Personal Plan'}</div>
-          <div style="font-size:.72rem;opacity:.85;margin-top:.15rem;">📅 ${plan.durationDays||30} days · ${totalItems} items scheduled</div>
+          <div style="font-size:.82rem;font-weight:700;">${plan.summary || 'Your Personal Plan'}</div>
+          <div style="font-size:.72rem;opacity:.85;margin-top:.15rem;">📅 ${plan.durationDays || 30} days · ${totalItems} items scheduled</div>
         </div>
         ${sections.join('')}
         ${challengeToggle}
-        ${plan.advice?`<div style="font-size:.73rem;color:var(--text-muted);margin-top:.5rem;font-style:italic;line-height:1.4;padding:.4rem .6rem;background:var(--surface);border-radius:6px;border-left:3px solid #a78bfa;">"${plan.advice}"</div>`:''}
+        ${plan.advice ? `<div style="font-size:.73rem;color:var(--text-muted);margin-top:.5rem;font-style:italic;line-height:1.4;padding:.4rem .6rem;background:var(--surface);border-radius:6px;border-left:3px solid #a78bfa;">"${plan.advice}"</div>` : ''}
         <div class="ai-plan-approve" style="margin-top:.85rem;display:flex;gap:.5rem;flex-wrap:wrap;">
           <button class="ai-approve-btn confirm" style="flex:2;min-width:160px;" onclick="approvePlan()">✅ Approve & Add to Board</button>
           <button class="ai-approve-btn reject" style="flex:1;" onclick="rejectPlan()">✗ Discard</button>
@@ -3079,12 +3080,12 @@ CRITICAL RULES:
       if (!pendingPlan) return;
       const plan = pendingPlan;
       let added = 0;
-      const today = new Date(); today.setHours(0,0,0,0);
+      const today = new Date(); today.setHours(0, 0, 0, 0);
 
       // ── Schedule tasks across future days in localStorage ──
       if (plan.scheduledTasks?.length) {
         plan.scheduledTasks.forEach(t => {
-          const taskDate = new Date(today.getTime() + (t.dayOffset||0) * 86400000);
+          const taskDate = new Date(today.getTime() + (t.dayOffset || 0) * 86400000);
           const y = taskDate.getFullYear();
           const m = taskDate.getMonth() + 1;
           const d = taskDate.getDate();
@@ -3104,23 +3105,23 @@ CRITICAL RULES:
           added++;
         });
         // Reload today's todos
-        const todKey = 'wa_todos_' + today.getFullYear() + '_' + (today.getMonth()+1) + '_' + today.getDate();
+        const todKey = 'wa_todos_' + today.getFullYear() + '_' + (today.getMonth() + 1) + '_' + today.getDate();
         todos = JSON.parse(localStorage.getItem(todKey) || '[]');
-        nextId = Math.max(nextId, ...todos.map(t=>t.id||0), 1000) + 1;
+        nextId = Math.max(nextId, ...todos.map(t => t.id || 0), 1000) + 1;
         saveTodosForDay();
         renderTodos();
         // Save today's scheduled tasks to backend
-        plan.scheduledTasks.filter(t => (t.dayOffset||0) === 0).forEach(t => {
-          fetch('http://localhost:5000/api/todos', {
+        plan.scheduledTasks.filter(t => (t.dayOffset || 0) === 0).forEach(t => {
+          fetch('/api/todos', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
-            body: JSON.stringify({ name: t.name, time: t.time||'', priority: t.priority||'medium', todo_date: today.toISOString().split('T')[0] })
-          }).catch(() => {});
+            body: JSON.stringify({ name: t.name, time: t.time || '', priority: t.priority || 'medium', todo_date: today.toISOString().split('T')[0] })
+          }).catch(() => { });
         });
       } else if (plan.dailyTodos?.length) {
         // Fallback: add all to today
         plan.dailyTodos.forEach(t => {
-          todos.push({ id: nextId++, name: t.name, time: t.time||'', priority: t.priority||'medium', done: false, fromAI: true });
+          todos.push({ id: nextId++, name: t.name, time: t.time || '', priority: t.priority || 'medium', done: false, fromAI: true });
           added++;
         });
         saveTodosForDay(); renderTodos();
@@ -3133,11 +3134,11 @@ CRITICAL RULES:
         for (const g of plan.weeklyGoals) {
           weeklyGoals.push({ id: nextId++, name: g.name, done: false, fromAI: true });
           added++;
-          fetch('http://localhost:5000/api/goals', {
+          fetch('/api/goals', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
             body: JSON.stringify({ name: g.name, month, year, type: 'weekly' })
-          }).catch(() => {});
+          }).catch(() => { });
         }
       }
 
@@ -3148,11 +3149,11 @@ CRITICAL RULES:
         for (const g of plan.monthlyGoals) {
           monthlyGoals.push({ id: nextId++, name: g.name, done: false, fromAI: true });
           added++;
-          fetch('http://localhost:5000/api/goals', {
+          fetch('/api/goals', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
             body: JSON.stringify({ name: g.name, month, year, type: 'monthly' })
-          }).catch(() => {});
+          }).catch(() => { });
         }
         saveMonthlyGoalsToStorage();
       }
@@ -3160,10 +3161,10 @@ CRITICAL RULES:
       // ── Habits ──
       if (plan.habits?.length) {
         for (const h of plan.habits) {
-          habits.push({ id: nextId++, name: h.name, target: h.target||0, current:0, unit: h.unit||'', done:false, fromAI:true });
+          habits.push({ id: nextId++, name: h.name, target: h.target || 0, current: 0, unit: h.unit || '', done: false, fromAI: true });
           added++;
           // Save to backend so habits persist across page reloads
-          fetch('http://localhost:5000/api/habits', {
+          fetch('/api/habits', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
             body: JSON.stringify({
@@ -3172,7 +3173,7 @@ CRITICAL RULES:
               unit: h.unit || 'time',
               cycle_hours: 24
             })
-          }).catch(() => {});
+          }).catch(() => { });
         }
         localStorage.setItem('wa_habits', JSON.stringify(habits));
         renderHabits();
@@ -3184,10 +3185,10 @@ CRITICAL RULES:
       const addChallenge = document.getElementById('addToChallengeCheck')?.checked;
       if (addChallenge && plan.challengeName) {
         const u = getUser();
-        const endDate = new Date(today.getTime() + (plan.durationDays||30)*86400000);
+        const endDate = new Date(today.getTime() + (plan.durationDays || 30) * 86400000);
         const fmt = d => d.toISOString().split('T')[0];
         try {
-          const res = await fetch('http://localhost:5000/api/challenges', {
+          const res = await fetch('/api/challenges', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
             body: JSON.stringify({
@@ -3204,32 +3205,32 @@ CRITICAL RULES:
             showToast('🏆 Challenge "' + plan.challengeName + '" published to Community!');
             // Show edit option after a moment
             setTimeout(() => {
-              openChallengeEditModal(challengeId, plan.challengeName, plan.summary||'', plan.challengeCategory||'Personal Growth', fmt(today), fmt(endDate));
+              openChallengeEditModal(challengeId, plan.challengeName, plan.summary || '', plan.challengeCategory || 'Personal Growth', fmt(today), fmt(endDate));
             }, 1500);
           } else {
-            const err = await res.json().catch(()=>({}));
+            const err = await res.json().catch(() => ({}));
             console.error('Challenge creation failed:', err);
-            showToast('Could not publish challenge: ' + (err.message||'server error'), 'error');
+            showToast('Could not publish challenge: ' + (err.message || 'server error'), 'error');
           }
-        } catch(e) {
+        } catch (e) {
           console.error('Challenge error:', e);
           showToast('Challenge saved locally — will sync when online.');
-          const challenges = JSON.parse(localStorage.getItem('wa_ai_challenges')||'[]');
-          challenges.push({ name: plan.challengeName, category: plan.challengeCategory||'Personal Growth', description: plan.summary||'', createdAt: Date.now() });
+          const challenges = JSON.parse(localStorage.getItem('wa_ai_challenges') || '[]');
+          challenges.push({ name: plan.challengeName, category: plan.challengeCategory || 'Personal Growth', description: plan.summary || '', createdAt: Date.now() });
           localStorage.setItem('wa_ai_challenges', JSON.stringify(challenges));
         }
       }
 
       // Backend: save full plan
-      fetch('http://localhost:5000/api/ai/apply-plan', {
+      fetch('/api/ai/apply-plan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
         body: JSON.stringify(plan)
-      }).catch(() => {});
+      }).catch(() => { });
 
       pendingPlan = null;
-      const daysCount = plan.scheduledTasks?.length ? ` across ${plan.durationDays||30} days` : '';
-      addAIMessage('bot', `🎉 Done! I've added ${added} item${added!==1?'s':''}${daysCount} to your board${addChallenge&&plan.challengeName?' and created the "'+plan.challengeName+'" community challenge':''}.\n\nYour tasks will appear automatically each day as scheduled. You can navigate to future dates using the ‹ › arrows on your To-Do list. Good luck — you've got this! 💪`);
+      const daysCount = plan.scheduledTasks?.length ? ` across ${plan.durationDays || 30} days` : '';
+      addAIMessage('bot', `🎉 Done! I've added ${added} item${added !== 1 ? 's' : ''}${daysCount} to your board${addChallenge && plan.challengeName ? ' and created the "' + plan.challengeName + '" community challenge' : ''}.\n\nYour tasks will appear automatically each day as scheduled. You can navigate to future dates using the ‹ › arrows on your To-Do list. Good luck — you've got this! 💪`);
       renderAIChips(['How do I stay consistent? 🔄', 'What should I do first? 🎯', 'Set another goal 🚀']);
       showToast('✅ AI plan applied! ' + added + ' items scheduled.');
     }
@@ -3301,7 +3302,7 @@ CRITICAL RULES:
       if (!name) { showToast('Please enter a challenge name.', 'error'); return; }
 
       try {
-        const res = await fetch('http://localhost:5000/api/challenges/' + editingChallengeId, {
+        const res = await fetch('/api/challenges/' + editingChallengeId, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
           body: JSON.stringify({
@@ -3314,10 +3315,10 @@ CRITICAL RULES:
           showToast('✅ Challenge updated successfully!');
           closeChallengeEditModal();
         } else {
-          const err = await res.json().catch(()=>({}));
-          showToast('Error: ' + (err.message||'Could not update'), 'error');
+          const err = await res.json().catch(() => ({}));
+          showToast('Error: ' + (err.message || 'Could not update'), 'error');
         }
-      } catch(e) {
+      } catch (e) {
         showToast('Saved locally — will sync when online.');
         closeChallengeEditModal();
       }

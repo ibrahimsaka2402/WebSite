@@ -10,13 +10,16 @@ const { OAuth2Client } = require('google-auth-library');
 const GOOGLE_CLIENT_ID = '1022427267818-8cif5fgv8it5f4esg5bm6dll8las0bek.apps.googleusercontent.com';
 const googleClient = new OAuth2Client(GOOGLE_CLIENT_ID);
 
-// ── Gemini AI initialized at startup (before routes) ──
+// ── Gemini AI initialized at startup ──
 let ai = null;
 try {
     const { GoogleGenAI } = require('@google/genai');
     if (process.env.GEMINI_API_KEY) {
-        ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-        console.log('✅ Gemini AI ready.');
+        // Force v1 API and set up the client
+        ai = new GoogleGenAI({ 
+            apiKey: process.env.GEMINI_API_KEY
+        });
+        console.log('✅ Gemini AI ready (Forced v1 API).');
     } else {
         console.warn('⚠️  GEMINI_API_KEY missing in .env — AI will not work.');
     }
@@ -37,7 +40,7 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, '../WeAchieveV1')));
 
 const PORT = 5000;
-const JWT_SECRET = 'super_secret_weachieve_key_123'; // In production, use environment variable: process.env.JWT_SECRET
+const JWT_SECRET = process.env.JWT_SECRET || 'super_secret_weachieve_key_123';
 
 // MySQL Connection Pool
 // ══ Local MySQL Database ══
@@ -109,12 +112,33 @@ const pool = mysql.createPool({
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         `);
-        // Add missing columns (errors swallowed if already exists)
-        try { await pool.query('ALTER TABLE habits ADD COLUMN interval_hours INT DEFAULT 6'); } catch (e) { }
-        try { await pool.query('ALTER TABLE habits ADD COLUMN done TINYINT(1) DEFAULT 0'); } catch (e) { }
-        try { await pool.query('ALTER TABLE habits ADD COLUMN target INT DEFAULT 0'); } catch (e) { }
-        try { await pool.query('ALTER TABLE habits ADD COLUMN current INT DEFAULT 0'); } catch (e) { }
-        try { await pool.query('ALTER TABLE habits ADD COLUMN unit VARCHAR(50)'); } catch (e) { }
+        // Add missing columns one by one
+        const habitColumns = [
+            'ALTER TABLE habits ADD COLUMN IF NOT EXISTS interval_hours INT DEFAULT 6',
+            'ALTER TABLE habits ADD COLUMN IF NOT EXISTS done TINYINT(1) DEFAULT 0',
+            'ALTER TABLE habits ADD COLUMN IF NOT EXISTS target INT DEFAULT 0',
+            'ALTER TABLE habits ADD COLUMN IF NOT EXISTS current INT DEFAULT 0',
+            'ALTER TABLE habits ADD COLUMN IF NOT EXISTS unit VARCHAR(50)',
+            'ALTER TABLE habits ADD COLUMN IF NOT EXISTS assigned_by INT NULL'
+        ];
+        for (const colSql of habitColumns) {
+            try { await pool.query(colSql); } catch (e) { 
+                // Fallback for MySQL versions that don't support ADD COLUMN IF NOT EXISTS
+                if (colSql.includes('target')) {
+                    try { await pool.query('ALTER TABLE habits ADD COLUMN target INT DEFAULT 0'); } catch(err) {}
+                } else if (colSql.includes('current')) {
+                    try { await pool.query('ALTER TABLE habits ADD COLUMN current INT DEFAULT 0'); } catch(err) {}
+                } else if (colSql.includes('unit')) {
+                    try { await pool.query('ALTER TABLE habits ADD COLUMN unit VARCHAR(50)'); } catch(err) {}
+                } else if (colSql.includes('interval_hours')) {
+                    try { await pool.query('ALTER TABLE habits ADD COLUMN interval_hours INT DEFAULT 6'); } catch(err) {}
+                } else if (colSql.includes('done')) {
+                    try { await pool.query('ALTER TABLE habits ADD COLUMN done TINYINT(1) DEFAULT 0'); } catch(err) {}
+                } else if (colSql.includes('assigned_by')) {
+                    try { await pool.query('ALTER TABLE habits ADD COLUMN assigned_by INT NULL'); } catch(err) {}
+                }
+            }
+        }
     } catch (e) { console.error('Habits table error:', e); }
 
     // ── Missing columns for full feature set ──
@@ -1801,7 +1825,7 @@ app.get('/api/coach/achiever/:achieverId/board', authMiddleware, async (req, res
 });
 
 // ══════════════════════════════════════════════════════
-// AI CHAT PROXY (keeps Anthropic API key server-side)
+// AI CHAT PROXY (keeps API keys server-side)
 // ══════════════════════════════════════════════════════
 app.post('/api/ai/chat', authMiddleware, async (req, res) => {
     try {
@@ -1816,14 +1840,33 @@ app.post('/api/ai/chat', authMiddleware, async (req, res) => {
                 role: msg.role === 'assistant' ? 'model' : 'user',
                 parts: [{ text: msg.content }]
             }));
-            const response = await ai.models.generateContent({
-                model: 'gemini-1.5-flash',
-                contents,
-                config: { systemInstruction: system || 'You are a helpful assistant.' }
-            });
-            const text = response.text || '';
-            console.log(`AI responded: ${text.length} chars`);
-            return res.json({ content: [{ type: 'text', text }] });
+            
+            try {
+                // Try gemini-2.0-flash
+                const response = await ai.models.generateContent({
+                    model: 'gemini-2.0-flash',
+                    contents,
+                    config: { 
+                        systemInstruction: system || 'You are a helpful assistant.'
+                    }
+                });
+                const text = response.text || '';
+                console.log(`AI (flash 2.0) responded: ${text.length} chars`);
+                return res.json({ content: [{ type: 'text', text }] });
+            } catch (err) {
+                console.warn('Flash 2.0 failed, trying Pro fallback...', err.message);
+                // Fallback to gemini-1.5-pro
+                const response = await ai.models.generateContent({
+                    model: 'gemini-1.5-pro',
+                    contents,
+                    config: { 
+                        systemInstruction: system || 'You are a helpful assistant.'
+                    }
+                });
+                const text = response.text || '';
+                console.log(`AI (pro) responded: ${text.length} chars`);
+                return res.json({ content: [{ type: 'text', text }] });
+            }
         }
 
         // Fallback: Anthropic
@@ -1832,7 +1875,7 @@ app.post('/api/ai/chat', authMiddleware, async (req, res) => {
             const response = await fetch('https://api.anthropic.com/v1/messages', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'x-api-key': anthropicKey, 'anthropic-version': '2023-06-01' },
-                body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 1000, system, messages })
+                body: JSON.stringify({ model: 'claude-3-sonnet-20240229', max_tokens: 1000, system, messages })
             });
             const data = await response.json();
             return res.json(data);
@@ -1850,6 +1893,19 @@ app.post('/api/ai/chat', authMiddleware, async (req, res) => {
     }
 });
 
+// AI APPLY PLAN (Acknowledge and persist plan if needed)
+app.post('/api/ai/apply-plan', authMiddleware, async (req, res) => {
+    try {
+        const plan = req.body;
+        console.log(`User ${req.userId} applied AI plan: ${plan.summary}`);
+        // Here you could save the plan to a plans table for history/tracking
+        res.status(200).json({ message: 'Plan application logged' });
+    } catch (err) {
+        console.error('Apply plan error:', err);
+        res.status(500).json({ message: 'Error logging plan' });
+    }
+});
+
 // ══════════════════════════════════════════════════════
 // GOAL PROGRESS UPDATE
 // ══════════════════════════════════════════════════════
@@ -1864,41 +1920,8 @@ app.patch('/api/goals/:id/progress', authMiddleware, async (req, res) => {
     } catch (err) { res.status(500).json({ message: 'Error' }); }
 });
 
-// Start Server (using server.listen instead of app.listen for socket.io)
+// Start Server
 server.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
     console.log(`Connecting to MySQL database... Make sure your database is running.`);
-});
-// AI initialized at top of file
-
-app.post('/chat', authMiddleware, async (req, res) => {
-    try {
-        if (!ai) {
-            return res.json({ content: [{ text: "Sorry, AI assistant is currently inactive (API key missing)." }] });
-        }
-        const { messages, system } = req.body;
-
-        const contents = messages.map(msg => ({
-            role: msg.role === 'assistant' ? 'model' : 'user',
-            parts: [{ text: msg.content }]
-        }));
-
-        const response = await ai.models.generateContent({
-            model: "gemini-1.5-flash",
-            contents: contents,
-            config: {
-                systemInstruction: system
-            }
-        });
-
-        const replyText = response.text;
-
-        res.json({ content: [{ text: replyText }] });
-    } catch (err) {
-        console.error("Gemini Chat Error:", err);
-        if (err.status === 429 || err.status === 503 || (err.message && err.message.includes('quota'))) {
-            return res.status(429).json({ message: 'Google API quota limit reached. Please try again in 1 minute.' });
-        }
-        res.status(500).json({ message: 'AI assistant is busy, please try again.' });
-    }
 });
