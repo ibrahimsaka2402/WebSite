@@ -639,7 +639,31 @@
         const res = await fetch(API + '/friends', { headers: { 'Authorization': 'Bearer ' + getToken() } });
         if (res.ok) { const d = await res.json(); if (d.friends) friends = d.friends; }
       } catch (e) { }
-      renderFriends();
+
+      const urlParams = new URLSearchParams(window.location.search);
+      const newUserId = urlParams.get('new');
+
+      if (newUserId) {
+        let friend = friends.find(f => f.id === parseInt(newUserId));
+        if (!friend) {
+          try {
+            const r = await fetch(API + '/users', { headers: { 'Authorization': 'Bearer ' + getToken() } });
+            if (r.ok) {
+              const uData = await r.json();
+              friend = (uData.users || []).find(u => u.id === parseInt(newUserId));
+              if (friend) {
+                friends.unshift(friend);
+              }
+            }
+          } catch(e){}
+        }
+        renderFriends();
+        if (friend) {
+          selectFriend(friend.id);
+        }
+      } else {
+        renderFriends();
+      }
     }
     async function loadRequests() {
       try {

@@ -562,14 +562,41 @@ function updateCoachDateLabel(){
   if(last&&last!==todayStr){ coachViewDate=today; tasks=[]; saveCoachTodos(); }
   localStorage.setItem('wa_coach_last_date',todayStr);
 })();
-let achievers=[
-  {id:1,name:'Helena',avatar:'👩',online:true,pts:15860,
-   notes:{'April 2026':'High motivation, lack discipline, daily check!','March 2026':'Good progress on reading habit.'}},
-  {id:2,name:'Erena',avatar:'👧',online:false,pts:2850,
-   notes:{'April 2026':'Preparing for uni entry exam. Habit for healthy life!'}},
-  {id:3,name:'Micheal',avatar:'👨',online:false,pts:25000,
-   notes:{'April 2026':'Last year uni student, check if everything goes well for grad project!','March 2026':'Grad project milestone reached.'}},
-];
+let achievers=[];
+
+async function loadAchieversFromAPI() {
+  try {
+    const data = await apiCall('GET', '/coach/my-achievers');
+    const now = new Date();
+    const curMonth = now.getMonth();
+    const curYear = now.getFullYear();
+
+    // For each achiever, also fetch their current month note
+    achievers = await Promise.all((data.achievers || []).map(async (a) => {
+      let notes = {};
+      try {
+        const noteData = await apiCall('GET', `/coach/notes/${a.id}?month=${curMonth}&year=${curYear}`);
+        if (noteData.note) {
+          notes[MONTHS_LIST[curMonth] + ' ' + curYear] = noteData.note.note;
+        }
+      } catch(e) {}
+      return {
+        id: a.id,
+        name: a.first_name + ' ' + a.last_name,
+        avatar: a.avatar_url || '👤',
+        online: true,
+        pts: a.points || 0,
+        notes: notes
+      };
+    }));
+    renderAchievers();
+    renderProgressScroll();
+  } catch(e) {
+    console.warn('Could not load achievers:', e);
+    achievers = [];
+    renderAchievers();
+  }
+}
 let editingTaskId=null;
 let nextId=20;
 const MONTHS_LIST=['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -689,12 +716,24 @@ function cancelAchNote(id){
   document.getElementById('noteText_'+id).style.display='block';
   document.getElementById('noteEditRow_'+id).style.display='none';
 }
-function saveAchNote(id){
+async function saveAchNote(id){
   const val=document.getElementById('noteTA_'+id).value.trim();
   const a=achievers.find(x=>x.id===id);
-  if(a){a.notes[getCurrentMonth()]=val;} // TODO: POST /api/coach/achiever-note
-  cancelAchNote(id);
-  renderAchievers();showToast('Note saved ✅');
+  const now = new Date();
+  try {
+    await apiCall('POST', '/coach/notes', {
+      achieverId: id,
+      month: now.getMonth(),
+      year: now.getFullYear(),
+      note: val
+    });
+    if(a){ a.notes[getCurrentMonth()] = val; }
+    cancelAchNote(id);
+    renderAchievers();
+    showToast('Note saved ✅');
+  } catch(e) {
+    showToast('Not kaydedilemedi', 'error');
+  }
 }
 function toggleHistory(id){
   const panel=document.getElementById('histPanel_'+id);
@@ -813,7 +852,7 @@ window.addEventListener('storage', function(e){
 });
 
 initCoachProfile();
-renderTodos();updateCoachDateLabel();renderAchievers();loadSavedBg();
+renderTodos();updateCoachDateLabel();loadAchieversFromAPI();loadSavedBg();
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeTodoModal();closeAchModal();closeBgPicker();closeAvailModal();closeRequestsModal();closeHistoryModal();}});
 
 // ══════════════════════════════════════════
@@ -945,6 +984,7 @@ function confirmPublish(){
   const u=getUser(); if(!u){ showToast('Please log in first','error'); return; }
   const coachKey = String(u.id || u.email || u.name || 'coach_1');
   const coachName = (u.firstName&&u.lastName) ? u.firstName+' '+u.lastName : (u.firstName||u.name||'Coach');
+  const existingPub = JSON.parse(localStorage.getItem(AVAIL_KEY)||'null');
   const pub={
     ...d,
     coachId: coachKey,
@@ -952,14 +992,14 @@ function confirmPublish(){
     coachAvatar: u.avatar || '👨‍🏫',
     publishedAt: Date.now(),
     isPublished: true,
-    requests: [] // will hold applicant requests
+    requests: (existingPub && existingPub.requests) ? existingPub.requests : []
   };
   const storageKey = AVAIL_KEY+'_'+coachKey;
   localStorage.setItem(storageKey, JSON.stringify(pub));
   localStorage.setItem(AVAIL_KEY, JSON.stringify(pub));
   localStorage.setItem(AVAIL_KEY+'_draft', JSON.stringify(d));
   localStorage.setItem('wa_coaches_updated', Date.now()+'');
-  fetch(API+'/coach/availability',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+getToken()},body:JSON.stringify(pub)}).catch(()=>{});
+  fetch(API_BASE+'/coach/availability',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+getToken()},body:JSON.stringify(pub)}).catch(()=>{});
   closeAvailModal();
   showToast('🎉 Your availability is now live on the Community page!');
   renderAvailStatus();
@@ -1031,7 +1071,7 @@ function unpublishAvail(){
   const pd=JSON.parse(localStorage.getItem(perCoachKey)||'null');
   if(pd){pd.isPublished=false;localStorage.setItem(perCoachKey,JSON.stringify(pd));}
   localStorage.setItem('wa_coaches_updated',Date.now()+'');
-  fetch(API+'/coach/availability',{method:'DELETE',headers:{'Authorization':'Bearer '+getToken()}}).catch(()=>{});
+  fetch(API_BASE+'/coach/availability',{method:'DELETE',headers:{'Authorization':'Bearer '+getToken()}}).catch(()=>{});
   showToast('Availability removed from community');
   renderAvailStatus();
 }
@@ -1043,62 +1083,66 @@ renderAvailStatus();
 // ══════════════════════════════════════════
 const MAX_ACCEPTED = 5;
 
-function openRequestsModal(){
-  const pub=JSON.parse(localStorage.getItem(AVAIL_KEY)||'null');
-  if(!pub){showToast('No published availability found.','error');return;}
-  const reqs=pub.requests||[];
-  const accepted=reqs.filter(r=>r.status==='accepted').length;
-  document.getElementById('reqCapInfo').innerHTML=
-    `<strong>${accepted}/${MAX_ACCEPTED}</strong> spots accepted · <span style="color:${accepted>=MAX_ACCEPTED?'var(--red)':'var(--accent-dark)'};">${accepted>=MAX_ACCEPTED?'All spots filled! Consider unpublishing.':'You can accept '+(MAX_ACCEPTED-accepted)+' more.'}</span>`;
-  if(!reqs.length){
-    document.getElementById('reqList').innerHTML='<div style="font-size:.82rem;color:var(--text-muted);text-align:center;padding:1.5rem 0;font-style:italic;">No requests yet. Achievers will apply from the community page.</div>';
-  } else {
-    document.getElementById('reqList').innerHTML=reqs.map((r,i)=>{
-      const avatarHtml=r.avatar&&r.avatar.startsWith('data:')
-        ?`<img src="${r.avatar}" alt="User">`
-        :`<span>${r.avatar||'👤'}</span>`;
-      const canAccept=r.status==='pending'&&accepted<MAX_ACCEPTED;
-      const statusBadge=r.status==='accepted'?'<span class="req-status-badge req-accepted">✅ Accepted</span>'
-        :r.status==='declined'?'<span class="req-status-badge req-declined">✕ Declined</span>'
-        :'<span class="req-status-badge req-pending">⏳ Pending</span>';
-      return `<div class="req-item">
-        <div class="req-item-header">
-          <div class="req-av">${avatarHtml}</div>
-          <div style="flex:1;"><div class="req-name">${r.name||'Achiever'}</div><div class="req-date">${new Date(r.sentAt||Date.now()).toLocaleDateString('en-GB')}</div></div>
-          ${statusBadge}
-        </div>
-        <div class="req-msg">"${r.message||''}"</div>
-        <div class="req-actions">
-          ${r.status==='pending'?`
-            <button class="req-accept" onclick="handleRequest(${i},'accepted')" ${canAccept?'':'disabled'} title="${canAccept?'':'Maximum spots reached'}">${canAccept?'✅ Accept':'Max Reached'}</button>
-            <button class="req-decline" onclick="handleRequest(${i},'declined')">✕ Decline</button>
-          `:''}
-          <a href="messages.html" class="req-decline" style="text-decoration:none;display:inline-flex;align-items:center;">💬 Message</a>
-        </div>
-      </div>`;
-    }).join('');
+async function openRequestsModal(){
+  try {
+    const res = await fetch(API_BASE + '/coach/applications', { headers: { 'Authorization': 'Bearer ' + getToken() } });
+    const data = await res.json();
+    const reqs = data.applications || [];
+    const accepted = reqs.filter(r => r.status === 'accepted').length;
+    
+    document.getElementById('reqCapInfo').innerHTML =
+      `<strong>${accepted}/${MAX_ACCEPTED}</strong> spots accepted · <span style="color:${accepted>=MAX_ACCEPTED?'var(--red)':'var(--accent-dark)'};">${accepted>=MAX_ACCEPTED?'All spots filled! Consider unpublishing.':'You can accept '+(MAX_ACCEPTED-accepted)+' more.'}</span>`;
+      
+    if (!reqs.length) {
+      document.getElementById('reqList').innerHTML = '<div style="font-size:.82rem;color:var(--text-muted);text-align:center;padding:1.5rem 0;font-style:italic;">No requests yet. Achievers will apply from the community page.</div>';
+    } else {
+      document.getElementById('reqList').innerHTML = reqs.map(r => {
+        const canAccept = r.status === 'pending' && accepted < MAX_ACCEPTED;
+        const statusBadge = r.status === 'accepted' ? '<span class="req-status-badge req-accepted">✅ Accepted</span>'
+          : r.status === 'declined' ? '<span class="req-status-badge req-declined">✕ Declined</span>'
+          : '<span class="req-status-badge req-pending">⏳ Pending</span>';
+        return `<div class="req-item">
+          <div class="req-item-header">
+            <div class="req-av"><span>${r.avatar||'👤'}</span></div>
+            <div style="flex:1;"><div class="req-name">${r.name||'Achiever'}</div><div class="req-date">${new Date(r.sentAt||Date.now()).toLocaleDateString('en-GB')}</div></div>
+            ${statusBadge}
+          </div>
+          <div class="req-msg">"${r.message||''}"</div>
+          <div class="req-actions">
+            ${r.status === 'pending' ? `
+              <button class="req-accept" onclick="handleRequest(${r.id},'accepted')" ${canAccept?'':'disabled'} title="${canAccept?'':'Maximum spots reached'}">${canAccept?'✅ Accept':'Max Reached'}</button>
+              <button class="req-decline" onclick="handleRequest(${r.id},'declined')">✕ Decline</button>
+            `:''}
+            <a href="messages.html?new=${r.achieverId}" class="req-decline" style="text-decoration:none;display:inline-flex;align-items:center;">💬 Message</a>
+          </div>
+        </div>`;
+      }).join('');
+    }
+    document.getElementById('requestsModal').classList.add('open');
+  } catch(e) {
+    showToast('Failed to load applications', 'error');
   }
-  document.getElementById('requestsModal').classList.add('open');
 }
 function closeRequestsModal(){document.getElementById('requestsModal').classList.remove('open');}
 
-function handleRequest(idx, status){
-  const pub=JSON.parse(localStorage.getItem(AVAIL_KEY)||'null');
-  if(!pub||!pub.requests)return;
-  const reqs=pub.requests;
-  const accepted=reqs.filter(r=>r.status==='accepted').length;
-  if(status==='accepted'&&accepted>=MAX_ACCEPTED){showToast('Maximum 5 spots already accepted.','error');return;}
-  reqs[idx].status=status;
-  localStorage.setItem(AVAIL_KEY,JSON.stringify(pub));
-  const u=getUser();
-  if(u){
-    const storageKey=AVAIL_KEY+'_'+String(u.id||u.email||u.name||'coach_1');
-    localStorage.setItem(storageKey,JSON.stringify(pub));
+async function handleRequest(appId, status){
+  try {
+    const res = await fetch(API_BASE + '/coach/applications/' + appId, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
+      body: JSON.stringify({ status })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showToast(data.message || 'Error updating application', 'error');
+      return;
+    }
+    showToast(status === 'accepted' ? '✅ Request accepted!' : 'Request declined.');
+    openRequestsModal(); // re-render modal
+    loadAchieversFromAPI(); // Refresh my achievers list on the profile
+  } catch(e) {
+    showToast('Failed to update application', 'error');
   }
-  localStorage.setItem('wa_coaches_updated',Date.now()+'');
-  openRequestsModal(); // re-render
-  renderAvailStatus();
-  showToast(status==='accepted'?'✅ Request accepted!':'Request declined.');
 }
 
 // ══════════════════════════════════════════

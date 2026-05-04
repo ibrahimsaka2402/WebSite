@@ -1046,7 +1046,7 @@
     // ── Coach detail popup ──
     function openCoachDetail(idx){
       const u=getUser();
-      if(userIsCoach()){showToast('You are a coach 🙂 Coaches cannot apply to other coaches.','error');return;}
+      if(userIsCoach()){showToast('your are a coach:)','error');return;}
       if(!userIsPremium()){showToast('Upgrade to Premium to view coach details.','error');return;}
       const coaches=allAvailableCoaches.filter(x=>x.isPublished);
       const filtered=getFilteredCoaches();
@@ -1098,7 +1098,7 @@
     function openApplyModal(coachId, coachName){
       const u = getUser();
       if(!u){ showToast('Please log in first.','error'); return; }
-      if(u.role==='coach'){ showToast('You are a coach 🙂 Coaches cannot apply to other coaches.','error'); return; }
+      if(u.role==='coach'){ showToast('your are a coach:)','error'); return; }
       if(!u.isPremium){ showToast('Upgrade to Premium to apply to coaches.','error'); return; }
       applyingToCoachId = String(coachId);
       document.getElementById('applyModalTitle').textContent = 'Apply to Coach — ' + coachName;

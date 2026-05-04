@@ -1481,7 +1481,7 @@
   </div>
 
   <script src="http://localhost:5000/socket.io/socket.io.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=2"></script>
   <script>
     const API = 'http://localhost:5000/api';
 
@@ -1568,11 +1568,19 @@
 
     async function loadCoach() {
       try {
-        const r = await fetch(API + '/friends', { headers: { 'Authorization': 'Bearer ' + getToken() } });
+        const r = await fetch(API + '/achiever/my-coach', { headers: { 'Authorization': 'Bearer ' + getToken() } });
         if (!r.ok) return;
         const data = await r.json();
-        const coaches = (data.friends || []).filter(f => f.role === 'coach');
-        myCoach = coaches.length > 0 ? coaches[0] : null;
+        if (data.coach) {
+          myCoach = {
+            id: data.coach.id,
+            name: data.coach.first_name + ' ' + data.coach.last_name,
+            avatar: data.coach.avatar_url || '👨‍🏫',
+            online: true
+          };
+        } else {
+          myCoach = null;
+        }
       } catch(e) { myCoach = null; }
       renderCoachCard();
     }
@@ -1725,7 +1733,9 @@
         <span class="task-name">${t.name}</span>
         ${t.fromGoal ? '<span style="font-size:.62rem;background:var(--accent-light);color:var(--accent-dark);padding:.1rem .35rem;border-radius:99px;font-family:var(--font);font-weight:600;margin-left:.3rem;">goal</span>' : ''}
         ${t.fromAI ? '<span style="font-size:.62rem;background:#ede9fe;color:#6366f1;padding:.1rem .35rem;border-radius:99px;font-family:var(--font);font-weight:600;margin-left:.3rem;">AI</span>' : ''}
-      </label></td>
+      </label>
+      ${t.coach_comment ? `<div style="font-size:.72rem;color:#6366f1;background:#e0e7ff;padding:.2rem .4rem;border-radius:6px;margin-top:.2rem;margin-left:1.5rem;display:inline-block;"><strong style="font-family:var(--font);">Coach:</strong> ${t.coach_comment}</div>` : ''}
+      </td>
       <td style="color:var(--text-muted);font-size:.78rem;">${t.time || '—'}</td>
       <td><span class="badge badge-${t.priority}">${t.priority[0].toUpperCase() + t.priority.slice(1)}</span></td>
       <td><div style="display:flex;gap:.15rem;">
@@ -1838,7 +1848,8 @@
         <button class="action-btn" onclick="editItem('habit',${h.id})">✏️</button>
         <button class="action-btn" onclick="removeItem('habit',${h.id})">🗑️</button>
       </div>
-    </div>`).join('');
+    </div>
+    ${h.coach_comment ? `<div style="font-size:.72rem;color:#6366f1;background:#e0e7ff;padding:.2rem .4rem;border-radius:6px;margin-left:1.8rem;margin-top:-.4rem;margin-bottom:.5rem;display:inline-block;"><strong style="font-family:var(--font);">Coach:</strong> ${h.coach_comment}</div>` : ''}`).join('');
       const coachRows = coachHabits.map(h => `
     <div class="habit-item">
       <input type="checkbox" disabled style="width:15px;height:15px;cursor:not-allowed;flex-shrink:0;accent-color:#6366f1;">
@@ -1883,7 +1894,8 @@
         <button class="action-btn" onclick="editItem('goal_${type}',${g.id})">✏️</button>
         <button class="action-btn" onclick="removeItem('goal_${type}',${g.id})">🗑️</button>
       </div>
-    </div>`;
+    </div>
+    ${g.coach_comment ? `<div style="font-size:.72rem;color:#6366f1;background:#e0e7ff;padding:.2rem .4rem;border-radius:6px;margin-left:1.8rem;margin-top:-.4rem;margin-bottom:.5rem;display:inline-block;"><strong style="font-family:var(--font);">Coach:</strong> ${g.coach_comment}</div>` : ''}`;
       const myId = getMyAchieverId();
       const coachWeekly = getCoachItems('weekly', myId);
       const coachMonthly = getCoachItems('monthly', myId);
@@ -2182,14 +2194,14 @@
         <div>
           <div class="coach-mini-name">${myCoach.name}</div>
           <div class="coach-mini-status">
-            <span class="dot ${myCoach.online ? 'dot-green' : 'dot-red'}"></span>
-            ${myCoach.online ? 'Online' : 'Offline'}
+            <span class="dot dot-green"></span>
+            Online
           </div>
         </div>
       </div>
       <div class="coach-mini-actions">
         <button onclick="event.stopPropagation();openCoachPopup()">Profile</button>
-        <a href="messages.html" onclick="event.stopPropagation()">Message</a>
+        <a href="messages.html?new=${myCoach.id}" onclick="event.stopPropagation()">Message</a>
       </div>
     </div>`;
     }
@@ -2233,11 +2245,15 @@
     }
     function renderCoachSearchList(coaches, connectedIds) {
       const list = document.getElementById('coachSearchList');
+      const u = getUser();
+      const isPremium = u && u.isPremium;
+
       if (!coaches.length) {
         list.innerHTML = '<div style="text-align:center;padding:1rem;color:var(--text-muted);font-size:.85rem;">Koç bulunamadı</div>';
         return;
       }
-      list.innerHTML = coaches.map(c => {
+      
+      let html = coaches.map(c => {
         const isConnected = connectedIds && connectedIds.has(c.id);
         return `<div style="display:flex;align-items:center;justify-content:space-between;padding:.65rem;background:var(--surface);border-radius:8px;margin-bottom:.5rem;">
           <div style="display:flex;align-items:center;gap:.6rem;">
@@ -2249,10 +2265,29 @@
           </div>
           ${isConnected
             ? '<span style="font-size:.75rem;color:var(--text-muted);">Koçunuz ✅</span>'
-            : `<button class="btn btn-dark btn-xs" onclick="sendCoachRequest(${c.id}, this)">🙋 İstek Gönder</button>`
+            : `<div style="display:flex;gap:.3rem;">
+                 <button class="btn btn-dark btn-xs" onclick="sendCoachRequest(${c.id}, this)">🙋 İstek Gönder</button>
+                 <a class="btn btn-outline btn-xs" href="messages.html?new=${c.id}" style="text-decoration:none;">💬 Mesaj</a>
+               </div>`
           }
         </div>`;
       }).join('');
+
+      if (!isPremium) {
+        list.innerHTML = `
+          <div style="position:relative;">
+            <div style="filter:blur(4px); opacity:0.6; pointer-events:none; user-select:none;">
+              ${html}
+            </div>
+            <div style="position:absolute;top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(255,255,255,0.7);border-radius:8px;z-index:10;padding:1rem;text-align:center;">
+              <div style="font-family:var(--font);font-weight:700;font-size:1.1rem;margin-bottom:.5rem;color:var(--text);">Unlock premium to see available coaches</div>
+              <button class="btn btn-dark btn-sm" onclick="window.location.href='settings.html'">Go to Settings 👑</button>
+            </div>
+          </div>
+        `;
+      } else {
+        list.innerHTML = html;
+      }
     }
     async function sendCoachRequest(coachId, btn) {
       btn.disabled = true;
