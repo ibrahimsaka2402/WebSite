@@ -180,13 +180,48 @@ const coachProfile = JSON.parse(localStorage.getItem('wa_coach_profile')||'null'
 document.getElementById('coachInfoName').textContent = coachProfile.name;
 
 // ── Achievers ──
-let achievers = [
-  {id:1,name:'Helena',avatar:'👩',online:true, pts:15860},
-  {id:2,name:'Erena', avatar:'👧',online:false,pts:2850},
-  {id:3,name:'Micheal',avatar:'👨',online:false,pts:25000},
-];
+let achievers = [];
 const urlParams = new URLSearchParams(window.location.search);
-let activeAchieverId = parseInt(urlParams.get('achieverId')) || achievers[0]?.id;
+let activeAchieverId = parseInt(urlParams.get('achieverId')) || null;
+
+async function loadProgressAchievers() {
+  try {
+    const data = await apiCall('GET', '/coach/my-achievers');
+    achievers = (data.achievers || []).map(a => ({
+      id: a.id,
+      name: a.first_name + ' ' + a.last_name,
+      avatar: a.avatar_url || '👤',
+      online: true,
+      pts: a.points || 0
+    }));
+    if (!activeAchieverId && achievers.length) activeAchieverId = achievers[0].id;
+    renderTabs();
+    await loadAchieverBoard();
+  } catch(e) {
+    console.warn('Could not load achievers:', e);
+    achievers = [];
+    renderTabs();
+    renderAllPanels();
+  }
+}
+
+// Per-achiever board data from API
+let achieverBoard = { todos: [], habits: [], goals: [] };
+
+async function loadAchieverBoard() {
+  if (!activeAchieverId) { renderAllPanels(); return; }
+  try {
+    const data = await apiCall('GET', `/coach/achiever/${activeAchieverId}/board`);
+    achieverBoard = {
+      todos: data.todos || [],
+      habits: data.habits || [],
+      goals: data.goals || []
+    };
+  } catch(e) {
+    achieverBoard = { todos: [], habits: [], goals: [] };
+  }
+  renderAllPanels();
+}
 
 // ══ STORAGE KEYS ══
 // wa_coach_daily_{achieverId}   → [{id,name,time,priority,comment,coachName,coachAvatar,done}]
@@ -204,19 +239,16 @@ function setItems(type,aid,arr){
 function getCmts(k){try{return JSON.parse(localStorage.getItem('wa_item_comments_'+k)||'[]');}catch{return [];}}
 function setCmts(k,arr){localStorage.setItem('wa_item_comments_'+k,JSON.stringify(arr));}
 
-// Achiever's own todos (read from their localStorage)
+// Achiever's own todos (from API board)
 function getAchieverOwnTodos(){
-  const d=new Date();
-  const k='wa_todos_'+d.getFullYear()+'_'+(d.getMonth()+1)+'_'+d.getDate();
-  try{return JSON.parse(localStorage.getItem(k)||'[]');}catch{return [];}
+  return achieverBoard.todos || [];
 }
 function getAchieverMonthGoals(){
-  try{return JSON.parse(localStorage.getItem('wa_month_goals_'+new Date().getMonth())||'[]');}catch{return [];}
+  return (achieverBoard.goals || []).filter(g => g.type === 'monthly' || g.type === 'yearly');
 }
-const DEMO_HABITS=[
-  {id:1,name:'Drink water',target:8,current:3,unit:'glasses',done:false},
-  {id:2,name:'Read book',target:100,current:80,unit:'pages',done:false},
-];
+function getAchieverOwnHabits(){
+  return achieverBoard.habits || [];
+}
 
 // ══ RENDERING ══
 
@@ -261,7 +293,11 @@ function renderPanel(aid){
               <input type="checkbox" ${t.done?'checked':''} disabled style="width:13px;height:13px;cursor:not-allowed;">
               <span class="${t.done?'done-txt':''}">${t.name}</span>
             </div>
-            ${renderCommentThread(k)}
+            ${t.coach_comment ? `<div class="item-comment">${t.coach_comment}</div>` : ''}
+            <div class="add-cmt" style="margin-top:.3rem;">
+              <input type="text" placeholder="Leave a coach comment..." id="cc_todo_${t.id}" value="${t.coach_comment||''}">
+              <button onclick="saveItemComment('todo',${aid},${t.id})">💬</button>
+            </div>
           </td>
           <td style="font-size:.76rem;color:var(--text-muted);white-space:nowrap;">${t.time||'—'}</td>
           <td><span class="badge badge-${t.priority||'low'}">${(t.priority||'low')[0].toUpperCase()+(t.priority||'low').slice(1)}</span></td>
@@ -292,11 +328,15 @@ function renderPanel(aid){
   // ── Own monthly goals ──
   const ownGoalsHtml = ownGoals.length
     ? ownGoals.map(g=>{
-        const k='og_'+aid+'_'+g.id;
         return `<div class="g-row">
           <input type="checkbox" ${g.done?'checked':''} disabled>
-          <div style="flex:1;"><span class="g-name ${g.done?'done-txt':''}">${g.text}</span>
-          ${renderCommentThread(k)}</div>
+          <div style="flex:1;"><span class="g-name ${g.done?'done-txt':''}">${g.name}</span>
+          ${g.coach_comment ? `<div class="item-comment">${g.coach_comment}</div>` : ''}
+          <div class="add-cmt" style="margin-top:.3rem;">
+            <input type="text" placeholder="Leave a coach comment..." id="cc_goal_${g.id}" value="${g.coach_comment||''}">
+            <button onclick="saveItemComment('goal',${aid},${g.id})">💬</button>
+          </div>
+          </div>
         </div>`;
       }).join('')
     : '<div class="empty-s">No monthly goals yet</div>';
@@ -334,18 +374,22 @@ function renderPanel(aid){
     : '<div class="empty-s">No monthly goals added yet</div>';
 
   // ── Own habits ──
-  const ownHabitsHtml = DEMO_HABITS.map(h=>{
-    const k='oh_'+aid+'_'+h.id;
+  const ownHabitsArr = getAchieverOwnHabits();
+  const ownHabitsHtml = ownHabitsArr.length ? ownHabitsArr.map(h=>{
     return `<div class="h-row">
       <input type="checkbox" ${h.done?'checked':''} disabled>
       <div style="flex:1;">
         <span class="h-name ${h.done?'done-txt':''}">${h.name}
-          ${h.target?`<span style="font-size:.72rem;background:var(--surface2);padding:.1rem .4rem;border-radius:99px;">${h.current}/${h.target}${h.unit?` <span class="unit-tag">${h.unit}</span>`:''}</span>`:''}
+          ${h.target?`<span style="font-size:.72rem;background:var(--surface2);padding:.1rem .4rem;border-radius:99px;">${h.current||0}/${h.target}${h.unit?` <span class="unit-tag">${h.unit}</span>`:''}</span>`:''}
         </span>
-        ${renderCommentThread(k)}
+        ${h.coach_comment ? `<div class="item-comment">${h.coach_comment}</div>` : ''}
+        <div class="add-cmt" style="margin-top:.3rem;">
+          <input type="text" placeholder="Leave a coach comment..." id="cc_habit_${h.id}" value="${h.coach_comment||''}">
+          <button onclick="saveItemComment('habit',${aid},${h.id})">💬</button>
+        </div>
       </div>
     </div>`;
-  }).join('');
+  }).join('') : '<div class="empty-s">No habits yet</div>';
 
   // ── Coach habits ──
   const coachHabitsHtml = coachHabits.length
@@ -434,9 +478,7 @@ function switchTab(id){
   activeAchieverId=id;
   renderTabs();
   document.querySelectorAll('.ach-panel').forEach(p=>p.classList.remove('active'));
-  const target=document.getElementById('panel_'+id);
-  if(target) target.classList.add('active');
-  else renderAllPanels();
+  loadAchieverBoard();
 }
 
 function toggleItem(type,aid,itemId){
@@ -531,9 +573,22 @@ function saveCoachItem(){
   showToast(`✅ ${typeLabels[addModalType]} added to ${a?.name}'s board!`);
 }
 
+// ── Save coach comment on achiever's own item ──
+async function saveItemComment(itemType, achieverId, itemId) {
+  const input = document.getElementById('cc_' + itemType + '_' + itemId);
+  if (!input) return;
+  const comment = input.value.trim();
+  try {
+    await apiCall('PATCH', '/coach/item-comment', { achieverId, itemType, itemId, comment });
+    showToast('Comment saved ✅');
+    await loadAchieverBoard();
+  } catch(e) {
+    showToast('Yorum kaydedilemedi', 'error');
+  }
+}
+
 // ══ INIT ══
-renderTabs();
-renderAllPanels();
+loadProgressAchievers();
 
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape') closeAddModal();

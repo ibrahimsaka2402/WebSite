@@ -48,7 +48,7 @@ const JWT_SECRET = process.env.JWT_SECRET || 'super_secret_weachieve_key_123';
 const pool = mysql.createPool({
     host: process.env.DB_HOST || "localhost",
     user: process.env.DB_USER || "root",
-    password: process.env.DB_PASSWORD || "",
+    password: process.env.DB_PASSWORD || "Oyea2004!",
     database: process.env.DB_NAME || "weachieve_db",
     waitForConnections: true,
     connectionLimit: 10,
@@ -159,6 +159,9 @@ const pool = mysql.createPool({
         "ALTER TABLE todos ADD COLUMN notified TINYINT(1) DEFAULT 0",
         "ALTER TABLE habits ADD COLUMN last_notified_at TIMESTAMP NULL",
         "ALTER TABLE todos ADD COLUMN last_notified_at TIMESTAMP NULL",
+        "ALTER TABLE todos ADD COLUMN coach_comment TEXT NULL",
+        "ALTER TABLE habits ADD COLUMN coach_comment TEXT NULL",
+        "ALTER TABLE goals ADD COLUMN coach_comment TEXT NULL",
         `CREATE TABLE IF NOT EXISTS coach_availability (
             id INT AUTO_INCREMENT PRIMARY KEY,
             coach_id INT NOT NULL,
@@ -1520,7 +1523,8 @@ app.delete('/api/billing/subscribe', authMiddleware, async (req, res) => {
 app.get('/api/coach/availability', authMiddleware, async (req, res) => {
     try {
         const [rows] = await pool.query(
-            `SELECT ca.*, u.first_name, u.last_name, u.avatar_url, u.isPremium
+            `SELECT ca.*, u.first_name, u.last_name, u.avatar_url, u.isPremium,
+               (SELECT COUNT(*) FROM coach_applications app WHERE app.coach_id = ca.coach_id AND app.status = 'accepted') as accepted_count
              FROM coach_availability ca
              JOIN users u ON ca.coach_id = u.id
              WHERE ca.is_published = 1 AND ca.to_date >= CURDATE()
@@ -1535,7 +1539,7 @@ app.get('/api/coach/availability', authMiddleware, async (req, res) => {
             from: r.from_date,
             to: r.to_date,
             isPublished: !!r.is_published,
-            requests: r.requests ? JSON.parse(r.requests) : [],
+            requests: Array(r.accepted_count || 0).fill({status: 'accepted'}),
             publishedAt: r.published_at
         }));
         res.json({ coaches });
@@ -1654,6 +1658,70 @@ app.patch('/api/coach/applications/:id', authMiddleware, async (req, res) => {
         }
         res.json({ message: status === 'accepted' ? 'Kabul edildi' : 'Reddedildi' });
     } catch (err) { res.status(500).json({ message: 'Error' }); }
+});
+
+// ══════════════════════════════════════════════════════
+// GET MY ACHIEVERS (Coach POV)
+// ══════════════════════════════════════════════════════
+app.get('/api/coach/my-achievers', authMiddleware, async (req, res) => {
+    try {
+        const [achievers] = await pool.query(
+            `SELECT DISTINCT u.id, u.first_name, u.last_name, u.email, u.avatar_url, u.points
+             FROM users u
+             LEFT JOIN coach_applications ca ON ca.achiever_id = u.id AND ca.coach_id = ? AND ca.status = 'accepted'
+             LEFT JOIN friends f ON f.user2_id = u.id AND f.user1_id = ?
+             WHERE (ca.id IS NOT NULL OR f.id IS NOT NULL) AND u.role = 'achiever'`,
+            [req.userId, req.userId]
+        );
+        res.json({ achievers });
+    } catch (err) { res.status(500).json({ message: 'Error' }); }
+});
+
+// ══════════════════════════════════════════════════════
+// GET MY COACH (Achiever POV)
+// ══════════════════════════════════════════════════════
+app.get('/api/achiever/my-coach', authMiddleware, async (req, res) => {
+    try {
+        const [coaches] = await pool.query(
+            `SELECT DISTINCT u.id, u.first_name, u.last_name, u.avatar_url, ca.id as application_id
+             FROM users u
+             LEFT JOIN coach_applications ca ON ca.coach_id = u.id AND ca.achiever_id = ? AND ca.status = 'accepted'
+             LEFT JOIN friends f ON f.user2_id = u.id AND f.user1_id = ?
+             WHERE (ca.id IS NOT NULL OR f.id IS NOT NULL) AND u.role = 'coach'
+             LIMIT 1`,
+            [req.userId, req.userId]
+        );
+        res.json({ coach: coaches[0] || null });
+    } catch (err) { res.status(500).json({ message: 'Error' }); }
+});
+
+// ══════════════════════════════════════════════════════
+// PATCH ITEM COMMENT
+// ══════════════════════════════════════════════════════
+app.patch('/api/coach/item-comment', authMiddleware, async (req, res) => {
+    try {
+        const { achieverId, itemType, itemId, comment } = req.body;
+        if (!['todo', 'habit', 'goal'].includes(itemType)) return res.status(400).json({ message: 'Invalid item type' });
+
+        // Verify the coach is indeed the achiever's coach
+        const [[isCoach]] = await pool.query(
+            "SELECT id FROM coach_applications WHERE coach_id = ? AND achiever_id = ? AND status = 'accepted'",
+            [req.userId, achieverId]
+        );
+        if (!isCoach) return res.status(403).json({ message: 'Not authorized for this achiever' });
+
+        let table = '';
+        if (itemType === 'todo') table = 'todos';
+        else if (itemType === 'habit') table = 'habits';
+        else if (itemType === 'goal') table = 'goals';
+
+        await pool.query(
+            `UPDATE ${table} SET coach_comment = ? WHERE id = ? AND user_id = ?`,
+            [comment, itemId, achieverId]
+        );
+
+        res.json({ message: 'Comment updated successfully' });
+    } catch (err) { console.error(err); res.status(500).json({ message: 'Error' }); }
 });
 
 // ══════════════════════════════════════════════════════

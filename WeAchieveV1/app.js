@@ -70,6 +70,11 @@ function initGlobalSocket() {
     showToast('🔔 Yeni bir coaching isteği var!');
     if (typeof loadCoachRequests === 'function') loadCoachRequests();
   });
+
+  // Coaches availability updated
+  globalSocket.on('coaches_updated', () => {
+    if (typeof loadAvailableCoaches === 'function') loadAvailableCoaches();
+  });
 }
 
 function authHeaders() {
@@ -197,11 +202,30 @@ function urlBase64ToUint8Array(base64String) {
 }
 
 async function subscribeToPushNotifications() {
-  if (!('serviceWorker' in navigator)) return;
-  if (!('PushManager' in window)) return;
+  if (!('serviceWorker' in navigator)) {
+    console.warn('Tarayıcınız Service Worker desteklemiyor (Localhost veya HTTPS gerekli).');
+    return false;
+  }
+  if (!('PushManager' in window)) {
+    console.warn('Tarayıcınız Push bildirimlerini desteklemiyor.');
+    return false;
+  }
+
+  const permission = await Notification.requestPermission();
+  if (permission === 'denied') {
+    console.warn('Bildirim izni engellendi! Lütfen tarayıcı ayarlarından (URL yanındaki kilit simgesi) izin verin.');
+    return false;
+  } else if (permission !== 'granted') {
+    console.warn('Bildirim izni verilmedi.');
+    return false;
+  }
 
   try {
     const registration = await navigator.serviceWorker.ready;
+    if (!registration) {
+      console.warn('Service Worker kaydı bulunamadı.');
+      return false;
+    }
     
     // Get VAPID public key
     const { publicKey } = await apiCall('GET', '/notifications/vapid-public-key');
@@ -218,9 +242,16 @@ async function subscribeToPushNotifications() {
     return true;
   } catch (err) {
     console.error('❌ Push notification subscription failed:', err);
+    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+      showToast('Push bildirimleri yerel ortamda (localhost) tarayıcı tarafından engellenebilir.', 'warning');
+    } else {
+      console.warn('Abonelik hatası: ' + err.message);
+    }
     return false;
   }
 }
+
+
 
 // Automatically initialize socket connection and register service worker if user is logged in
 window.addEventListener('DOMContentLoaded', () => {
