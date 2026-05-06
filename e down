@@ -1,0 +1,13 @@
+[33me22d4b3[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m HEAD@{0}: reset: moving to origin/main
+[33me22d4b3[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m HEAD@{1}: reset: moving to origin/main
+[33me22d4b3[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m HEAD@{2}: pull origin main: Fast-forward
+[33m5afc291[m HEAD@{3}: commit (merge): Merge branch 'main' of https://github.com/ibrahimsaka2402/WebSite
+[33m9e6143e[m HEAD@{4}: commit: Updated frontend and backend files
+[33m34b4c4f[m HEAD@{5}: pull origin main: Fast-forward
+[33meb5a999[m HEAD@{6}: commit (merge): Merge branch 'main' of https://github.com/ibrahimsaka2402/WebSite
+[33mce3b268[m HEAD@{7}: commit: WebSite klasörü embedded repo sorunu düzeltildi
+[33m8ee73e5[m HEAD@{8}: reset: moving to origin/main
+[33m8ee73e5[m HEAD@{9}: pull origin main: Fast-forward
+[33mee7308a[m HEAD@{10}: pull origin main: Fast-forward
+[33m01541d9[m HEAD@{11}: commit: Backend improvements + new files added (run_sql.js, server updates etc.)
+[33m212cf16[m HEAD@{12}: clone: from https://github.com/ibrahimsaka2402/WebSite.git

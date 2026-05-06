@@ -690,7 +690,7 @@
       const filtered = friends.filter(f => !filter || f.name.toLowerCase().includes(filter.toLowerCase()));
       document.getElementById('friendsList').innerHTML = filtered.map(f => `
     <div class="friend-row ${f.id === activeFriendId ? 'active' : ''}" onclick="selectFriend(${f.id})">
-      <div class="f-avatar">${f.avatar || '👤'}
+      <div class="f-avatar">${renderAvatar(f.avatar)}
         <div class="f-status-dot" style="background:${f.online ? '#22c55e' : '#9ca3af'};"></div>
       </div>
       <div class="f-info">
@@ -703,7 +703,7 @@
     function selectFriend(id) {
       activeFriendId = id;
       const f = friends.find(x => x.id === id); if (!f) return;
-      document.getElementById('chatAv').textContent = f.avatar || '👤';
+      document.getElementById('chatAv').innerHTML = renderAvatar(f.avatar);
       document.getElementById('chatName').textContent = f.name;
       document.getElementById('chatStatus').textContent = f.online ? 'Online' : 'Offline';
       renderFriends();
@@ -762,7 +762,7 @@
       if (!n) { el.innerHTML = '<div style="padding:1.5rem;text-align:center;font-size:.85rem;color:var(--text-muted);">No pending requests</div>'; return; }
       el.innerHTML = pendingRequests.map(r => `
     <div class="req-item">
-      <div class="f-avatar">${r.avatar || '👤'}</div>
+      <div class="f-avatar">${renderAvatar(r.avatar)}</div>
       <div class="f-info"><div class="f-name">${r.name}</div><div class="f-preview">Wants to be friends</div></div>
       <div class="req-actions">
         <button class="btn btn-green btn-xs" onclick="acceptReq(${r.id})">Accept</button>

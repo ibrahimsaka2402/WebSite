@@ -679,7 +679,7 @@ function renderAchievers(){
     const pastMonths=Object.keys(a.notes).filter(m=>m!==curMonth);
     return `<tr>
       <td><div style="display:flex;align-items:center;gap:.6rem;">
-        <div class="ach-avatar">${a.avatar}</div>
+        <div class="ach-avatar">${renderAvatar(a.avatar)}</div>
         <span class="ach-name-link" onclick="viewAchieverProgress(${a.id})">${a.name}</span>
       </div></td>
       <td><span class="dot ${a.online?'dot-green':'dot-red'}"></span></td>

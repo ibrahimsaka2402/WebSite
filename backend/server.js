@@ -16,7 +16,7 @@ try {
     const { GoogleGenAI } = require('@google/genai');
     if (process.env.GEMINI_API_KEY) {
         // Force v1 API and set up the client
-        ai = new GoogleGenAI({ 
+        ai = new GoogleGenAI({
             apiKey: process.env.GEMINI_API_KEY
         });
         console.log('✅ Gemini AI ready (Forced v1 API).');
@@ -122,20 +122,20 @@ const pool = mysql.createPool({
             'ALTER TABLE habits ADD COLUMN IF NOT EXISTS assigned_by INT NULL'
         ];
         for (const colSql of habitColumns) {
-            try { await pool.query(colSql); } catch (e) { 
+            try { await pool.query(colSql); } catch (e) {
                 // Fallback for MySQL versions that don't support ADD COLUMN IF NOT EXISTS
                 if (colSql.includes('target')) {
-                    try { await pool.query('ALTER TABLE habits ADD COLUMN target INT DEFAULT 0'); } catch(err) {}
+                    try { await pool.query('ALTER TABLE habits ADD COLUMN target INT DEFAULT 0'); } catch (err) { }
                 } else if (colSql.includes('current')) {
-                    try { await pool.query('ALTER TABLE habits ADD COLUMN current INT DEFAULT 0'); } catch(err) {}
+                    try { await pool.query('ALTER TABLE habits ADD COLUMN current INT DEFAULT 0'); } catch (err) { }
                 } else if (colSql.includes('unit')) {
-                    try { await pool.query('ALTER TABLE habits ADD COLUMN unit VARCHAR(50)'); } catch(err) {}
+                    try { await pool.query('ALTER TABLE habits ADD COLUMN unit VARCHAR(50)'); } catch (err) { }
                 } else if (colSql.includes('interval_hours')) {
-                    try { await pool.query('ALTER TABLE habits ADD COLUMN interval_hours INT DEFAULT 6'); } catch(err) {}
+                    try { await pool.query('ALTER TABLE habits ADD COLUMN interval_hours INT DEFAULT 6'); } catch (err) { }
                 } else if (colSql.includes('done')) {
-                    try { await pool.query('ALTER TABLE habits ADD COLUMN done TINYINT(1) DEFAULT 0'); } catch(err) {}
+                    try { await pool.query('ALTER TABLE habits ADD COLUMN done TINYINT(1) DEFAULT 0'); } catch (err) { }
                 } else if (colSql.includes('assigned_by')) {
-                    try { await pool.query('ALTER TABLE habits ADD COLUMN assigned_by INT NULL'); } catch(err) {}
+                    try { await pool.query('ALTER TABLE habits ADD COLUMN assigned_by INT NULL'); } catch (err) { }
                 }
             }
         }
@@ -205,7 +205,17 @@ const pool = mysql.createPool({
             subscription_data TEXT NOT NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-        )`
+        )`,
+        `CREATE TABLE IF NOT EXISTS challenge_followers (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            challenge_id INT NOT NULL,
+            user_id INT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY unique_follow (challenge_id, user_id),
+            FOREIGN KEY (challenge_id) REFERENCES challenges(id) ON DELETE CASCADE,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )`,
+        `ALTER TABLE challenge_followers ADD UNIQUE INDEX unique_follow_idx (challenge_id, user_id)`
     ];
     for (const sql of alterations) {
         try { await pool.query(sql); } catch (e) { /* column/table already exists */ }
@@ -331,7 +341,9 @@ app.post('/api/auth/login', async (req, res) => {
             name: `${userRecord.first_name} ${userRecord.last_name}`,
             points: userRecord.points || 0,
             badges: [], // Can be extended in future
-            streak: userRecord.streak || 0
+            streak: userRecord.streak || 0,
+            avatar: userRecord.avatar_url || null,
+            isPremium: !!userRecord.isPremium
         };
 
         const token = jwt.sign({ id: user.id }, JWT_SECRET, { expiresIn: '7d' });
@@ -399,7 +411,9 @@ app.post('/api/auth/google', async (req, res) => {
             name: `${userRecord.first_name} ${userRecord.last_name}`,
             points: userRecord.points || 0,
             badges: [],
-            streak: userRecord.streak || 0
+            streak: userRecord.streak || 0,
+            avatar: userRecord.avatar_url || null,
+            isPremium: !!userRecord.isPremium
         };
 
         const token = jwt.sign({ id: user.id }, JWT_SECRET, { expiresIn: '7d' });
@@ -591,7 +605,7 @@ app.get('/api/ranks', authMiddleware, async (req, res) => {
 app.get('/api/friends/requests', authMiddleware, async (req, res) => {
     try {
         const [reqs] = await pool.query(`
-            SELECT fr.id as req_id, u.id, u.first_name, u.last_name, u.role
+            SELECT fr.id as req_id, u.id, u.first_name, u.last_name, u.role, u.avatar_url
             FROM friend_requests fr
             JOIN users u ON fr.sender_id = u.id
             WHERE fr.receiver_id = ? AND fr.status = 'pending'
@@ -601,7 +615,7 @@ app.get('/api/friends/requests', authMiddleware, async (req, res) => {
             reqId: r.req_id,
             id: r.id,
             name: r.first_name + ' ' + r.last_name,
-            avatar: r.role === 'coach' ? '👨‍🏫' : '👩'
+            avatar: r.avatar_url || (r.role === 'coach' ? '👨‍🏫' : '👩')
         }));
         res.status(200).json({ requests });
     } catch (err) {
@@ -665,7 +679,7 @@ app.delete('/api/friends/request/:id', authMiddleware, async (req, res) => {
 app.get('/api/friends', authMiddleware, async (req, res) => {
     try {
         const [frs] = await pool.query(`
-            SELECT u.id, u.first_name, u.last_name, u.role, u.points
+            SELECT u.id, u.first_name, u.last_name, u.role, u.points, u.avatar_url
             FROM friends f
             JOIN users u ON (u.id = CASE WHEN f.user1_id = ? THEN f.user2_id ELSE f.user1_id END)
             WHERE f.user1_id = ? OR f.user2_id = ?
@@ -681,7 +695,7 @@ app.get('/api/friends', authMiddleware, async (req, res) => {
                 id: f.id,
                 name: f.first_name + ' ' + f.last_name,
                 role: f.role || 'achiever',
-                avatar: f.role === 'coach' ? '👨‍🏫' : '👩',
+                avatar: f.avatar_url || (f.role === 'coach' ? '👨‍🏫' : '👩'),
                 pts: f.points || 0,
                 online: !!activeSockets[f.id]
             });
@@ -866,7 +880,7 @@ app.patch('/api/users/profile', authMiddleware, async (req, res) => {
 app.post('/api/users/avatar', authMiddleware, async (req, res) => {
     try {
         const { avatar } = req.body;
-        await pool.query('UPDATE users SET avatar = ? WHERE id = ?', [avatar, req.userId]);
+        await pool.query('UPDATE users SET avatar_url = ? WHERE id = ?', [avatar, req.userId]);
         res.json({ message: 'Photo updated' });
     } catch (err) {
         console.error(err);
@@ -899,7 +913,7 @@ app.post('/api/auth/change-password', authMiddleware, async (req, res) => {
 // GET current user info
 app.get('/api/users/me', authMiddleware, async (req, res) => {
     try {
-        const [users] = await pool.query('SELECT id, first_name, last_name, email, role, points, streak, last_streak_date FROM users WHERE id = ?', [req.userId]);
+        const [users] = await pool.query('SELECT id, first_name, last_name, email, role, points, streak, last_streak_date, avatar_url FROM users WHERE id = ?', [req.userId]);
         if (users.length === 0) return res.status(404).json({ message: 'User not found' });
         const u = users[0];
         res.status(200).json({
@@ -911,7 +925,8 @@ app.get('/api/users/me', authMiddleware, async (req, res) => {
             points: u.points || 0,
             streak: u.streak || 0,
             lastStreakDate: u.last_streak_date,
-            name: u.first_name + ' ' + u.last_name
+            name: u.first_name + ' ' + u.last_name,
+            avatar: u.avatar_url || null
         });
     } catch (err) {
         console.error(err);
@@ -1011,13 +1026,18 @@ app.get('/api/ranks', authMiddleware, async (req, res) => {
 // GET all users (Community)
 app.get('/api/users', authMiddleware, async (req, res) => {
     try {
-        const [users] = await pool.query('SELECT id, first_name, last_name, email, points, streak FROM users');
+        const [users] = await pool.query('SELECT id, first_name, last_name, email, points, streak, avatar_url, role, isPremium FROM users');
         const formatted = users.map(u => ({
             id: u.id,
             name: `${u.first_name} ${u.last_name}`,
+            firstName: u.first_name,
+            lastName: u.last_name,
             email: u.email,
             pts: u.points || 0,
-            streak: u.streak || 0
+            streak: u.streak || 0,
+            avatar: u.avatar_url || null,
+            role: u.role,
+            isPremium: !!u.isPremium
         }));
         res.status(200).json({ users: formatted });
     } catch (err) {
@@ -1539,7 +1559,7 @@ app.get('/api/coach/availability', authMiddleware, async (req, res) => {
             from: r.from_date,
             to: r.to_date,
             isPublished: !!r.is_published,
-            requests: Array(r.accepted_count || 0).fill({status: 'accepted'}),
+            requests: Array(r.accepted_count || 0).fill({ status: 'accepted' }),
             publishedAt: r.published_at
         }));
         res.json({ coaches });
@@ -1840,13 +1860,13 @@ app.post('/api/ai/chat', authMiddleware, async (req, res) => {
                 role: msg.role === 'assistant' ? 'model' : 'user',
                 parts: [{ text: msg.content }]
             }));
-            
+
             try {
                 // Try gemini-2.0-flash
                 const response = await ai.models.generateContent({
                     model: 'gemini-2.0-flash',
                     contents,
-                    config: { 
+                    config: {
                         systemInstruction: system || 'You are a helpful assistant.'
                     }
                 });
@@ -1859,7 +1879,7 @@ app.post('/api/ai/chat', authMiddleware, async (req, res) => {
                 const response = await ai.models.generateContent({
                     model: 'gemini-1.5-pro',
                     contents,
-                    config: { 
+                    config: {
                         systemInstruction: system || 'You are a helpful assistant.'
                     }
                 });

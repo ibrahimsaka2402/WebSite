@@ -651,14 +651,16 @@
       c.followers += c.following ? 1 : -1;
       renderChallenges();
       try {
-        await fetch(API + `/challenges/${id}/follow`, {
+        const res = await fetch(API + `/challenges/${id}/follow`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
           body: JSON.stringify({ action: c.following ? 'follow' : 'unfollow' })
         });
+        if (!res.ok) throw new Error('Failed to follow');
         showToast(c.following ? `Following "${c.name}" 🎯` : `Unfollowed "${c.name}"`);
       } catch (e) {
-        c.following = oldVal; c.followers += c.following ? 1 : -1; renderChallenges();
+        c.following = oldVal; c.followers = oldVal ? c.followers + 1 : c.followers - 1; renderChallenges();
+        showToast('Error updating follow status', 'error');
       }
     }
     async function deleteChallenge(id) {
@@ -779,7 +781,7 @@
       if (!filtered.length) { res.innerHTML = '<div style="font-size:.82rem;color:var(--text-muted);padding:.4rem;">No users found</div>'; res.classList.add('show'); return; }
       res.innerHTML = filtered.map(u => `
     <div class="search-result-item" onclick="showProfilePopup(${u.id})">
-      <div class="s-avatar">${u.avatar}</div>
+      <div class="s-avatar">${renderAvatar(u.avatar)}</div>
       <div><div style="font-family:var(--font);font-size:.85rem;font-weight:600;">${u.name}</div>
         <div style="font-size:.73rem;color:var(--text-muted);">${u.pts.toLocaleString()} pts</div></div>
       <span class="dot ${u.online ? 'dot-green' : 'dot-red'}" style="margin-left:auto;"></span>
@@ -791,7 +793,7 @@
     function showProfilePopup(userId) {
       const u = communityUsers.find(x => x.id === userId); if (!u) return;
       selectedUserId = userId;
-      document.getElementById('ppAvatar').textContent = u.avatar;
+      document.getElementById('ppAvatar').innerHTML = renderAvatar(u.avatar);
       // Show premium crown before name
       const premiumPrefix = u.isPremium ? '👑 ' : '';
       document.getElementById('ppName').textContent = premiumPrefix + (u.name || u.firstName+' '+u.lastName);

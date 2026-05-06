@@ -12,6 +12,15 @@ function setToken(t)   { localStorage.setItem('wa_token', t); }
 function clearAuth()   { localStorage.removeItem('wa_token'); localStorage.removeItem('wa_user'); }
 function isLoggedIn()  { return !!getToken(); }
 
+// ── Avatar helper: renders consistent avatar HTML across all pages ──
+function renderAvatar(avatarVal, size) {
+  size = size || '100%';
+  if (avatarVal && (avatarVal.startsWith('data:') || avatarVal.startsWith('http'))) {
+    return `<img src="${avatarVal}" alt="Avatar" style="width:${size};height:${size};object-fit:cover;border-radius:50%;">`;
+  }
+  return avatarVal || '👤';
+}
+
 // ── Global Socket.io Initialization ──
 let globalSocket = null;
 

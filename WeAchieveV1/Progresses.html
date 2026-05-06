@@ -413,7 +413,7 @@ function renderPanel(aid){
   return `<div class="ach-panel ${aid===activeAchieverId?'active':''}" id="panel_${aid}">
     <!-- Achiever header -->
     <div class="ach-header-card">
-      <div class="ach-av-lg">${a.avatar}</div>
+      <div class="ach-av-lg">${renderAvatar(a.avatar)}</div>
       <div>
         <div class="ach-hd-name">${a.name}</div>
         <div class="ach-hd-meta">
