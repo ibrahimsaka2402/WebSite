@@ -459,3 +459,214 @@ body.bg-active.bg-light .nav {
   background: rgba(255,255,255,.72) !important;
   backdrop-filter: blur(12px);
 }
+
+/* ══════════════════════════════════════════════════════
+   RESPONSIVE — Mobile & Tablet
+   ══════════════════════════════════════════════════════ */
+
+/* ── Tablet (≤1024px) ── */
+@media (max-width: 1024px) {
+  .page-wrap, .profile-wrap {
+    grid-template-columns: 1fr !important;
+    padding: .75rem !important;
+  }
+  .main-content {
+    grid-template-columns: 1fr !important;
+  }
+  .section-card { padding: 1rem !important; }
+  .community-grid {
+    grid-template-columns: 1fr 1fr !important;
+  }
+  .messages-wrap {
+    grid-template-columns: 260px 1fr !important;
+  }
+}
+
+/* ── Mobile (≤768px) ── */
+@media (max-width: 768px) {
+  /* Nav */
+  .nav { padding: .6rem 1rem !important; flex-wrap: wrap; gap: .5rem; }
+  .nav-links { gap: .6rem !important; flex-wrap: wrap; }
+  .nav-links a { font-size: .78rem !important; }
+  .nav-brand { font-size: .9rem !important; }
+
+  /* Profile page */
+  .profile-wrap {
+    grid-template-columns: 1fr !important;
+    padding: .5rem !important;
+    gap: .75rem !important;
+  }
+  .left-col { order: 2; }
+  .main-content {
+    order: 1;
+    grid-template-columns: 1fr !important;
+    gap: .75rem !important;
+  }
+  .profile-card { padding: 1rem !important; text-align: center; }
+  .avatar-circle { width: 64px !important; height: 64px !important; margin: 0 auto .5rem !important; }
+  .profile-name { font-size: 1rem !important; }
+  .section-card { padding: .85rem !important; }
+  .sec-title { font-size: .88rem !important; }
+
+  /* To-do table */
+  .todo-table th:nth-child(2),
+  .todo-table td:nth-child(2) { display: none; } /* hide TIME on mobile */
+  .todo-table { font-size: .78rem !important; }
+
+  /* Habits & Goals */
+  .habits-goals-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Calendar */
+  .cal-grid { font-size: .65rem !important; }
+  .cal-day { padding: .35rem .2rem !important; font-size: .65rem !important; }
+
+  /* Community */
+  .community-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .coaches-col { display: none !important; } /* hide coaches col on mobile, show in separate tab */
+
+  /* Messages */
+  .messages-wrap {
+    grid-template-columns: 1fr !important;
+    height: auto !important;
+  }
+  .sidebar { height: 220px !important; }
+  .chat-panel { height: calc(100vh - 350px) !important; }
+
+  /* Progress page */
+  .top-grid { grid-template-columns: 1fr !important; }
+  .cal-grid-wrapper { gap: 2px !important; }
+  .cal-day-cell { min-height: 50px !important; padding: .2rem !important; }
+  .cal-item { font-size: .52rem !important; }
+  .cal-date-num { font-size: .62rem !important; }
+  .cal-day-header { font-size: .62rem !important; }
+
+  /* Settings */
+  .settings-wrap {
+    grid-template-columns: 1fr !important;
+    padding: .75rem !important;
+  }
+  .settings-card { padding: 1rem !important; }
+
+  /* Modals */
+  .modal {
+    width: 95vw !important;
+    max-height: 90vh !important;
+    overflow-y: auto !important;
+  }
+
+  /* AI Panel */
+  .ai-panel {
+    width: 100vw !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    border-radius: 16px 16px 0 0 !important;
+    height: 85vh !important;
+  }
+
+  /* Buttons */
+  .btn { padding: .45rem .85rem !important; font-size: .8rem !important; }
+
+  /* Forms */
+  input, textarea, select {
+    font-size: 16px !important; /* prevents iOS zoom on focus */
+  }
+
+  /* Index/Landing page */
+  .hero-title { font-size: 1.8rem !important; }
+  .hero-sub { font-size: .88rem !important; }
+  .features-grid { grid-template-columns: 1fr !important; }
+  .footer { flex-direction: column !important; text-align: center !important; gap: .75rem !important; }
+
+  /* Contact */
+  .contact-wrap { padding: 1rem !important; }
+  .contact-card { padding: 1.25rem !important; }
+}
+
+/* ── Small Mobile (≤480px) ── */
+@media (max-width: 480px) {
+  .nav-links { display: none; } /* hide nav links, use hamburger if needed */
+  .hero-title { font-size: 1.4rem !important; }
+  .section-card { padding: .65rem !important; }
+  .profile-name { font-size: .9rem !important; }
+  .medals { font-size: .75rem !important; }
+  .todo-table th:nth-child(3),
+  .todo-table td:nth-child(3) { display: none; } /* hide PRIORITY too */
+  .ai-float-btn { width: 46px !important; height: 46px !important; font-size: 1.1rem !important; }
+}
+
+/* ── Hamburger Menu ── */
+.hamburger {
+  display: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  padding: .4rem;
+  border: none;
+  background: none;
+  border-radius: 8px;
+  transition: background .2s;
+  z-index: 1001;
+}
+.hamburger:hover { background: var(--surface2); }
+.hamburger span {
+  display: block;
+  width: 22px;
+  height: 2px;
+  background: var(--text);
+  border-radius: 2px;
+  transition: all .3s;
+}
+.hamburger.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+.hamburger.open span:nth-child(2) { opacity: 0; }
+.hamburger.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+/* Mobile nav dropdown */
+.nav-mobile-menu {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: #fff;
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 4px 20px rgba(0,0,0,.1);
+  flex-direction: column;
+  padding: .75rem 1.25rem 1rem;
+  gap: .1rem;
+  z-index: 1000;
+}
+.nav-mobile-menu.open { display: flex; }
+.nav-mobile-menu a {
+  font-family: var(--font);
+  font-size: .9rem;
+  color: var(--text);
+  text-decoration: none;
+  padding: .65rem .5rem;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  transition: color .15s;
+}
+.nav-mobile-menu a:last-child { border-bottom: none; }
+.nav-mobile-menu a:hover { color: var(--accent); }
+.nav-mobile-menu .btn {
+  margin-top: .5rem;
+  width: 100%;
+  text-align: center;
+  justify-content: center;
+}
+body.bg-active.bg-dark .hamburger span { background: #fff !important; }
+body.bg-active.bg-dark .nav-mobile-menu { background: rgba(20,20,30,.97); border-color: rgba(255,255,255,.1); }
+body.bg-active.bg-dark .nav-mobile-menu a { color: #fff; border-color: rgba(255,255,255,.1); }
+
+@media (max-width: 768px) {
+  .hamburger { display: flex !important; }
+  .nav-links { display: none !important; }
+  .nav { position: relative; }
+}

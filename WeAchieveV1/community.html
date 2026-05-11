@@ -415,7 +415,16 @@
       <a href="progress.html">Progress</a>
       <a href="settings.html">Settings</a>
     </div>
-  </nav>
+    <button class="hamburger" id="hamburgerBtn" onclick="toggleMobileMenu()" aria-label="Menu">
+    <span></span><span></span><span></span>
+  </button>
+</nav>
+<div class="nav-mobile-menu" id="mobileMenu">
+  <a href="profile_achiever.html">👤 Profile</a>
+  <a href="messages.html">💬 Messages</a>
+  <a href="progress.html">📊 Progress</a>
+  <a href="settings.html">⚙️ Settings</a>
+</div>
 
   <div class="page-wrap">
     <div class="left-col">
@@ -596,6 +605,12 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
+  <script>
+  const API_BASE_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+    ? 'http://localhost:5000' : window.location.origin;
+  const API = API_BASE_URL + '/api';
+  const SOCKET_URL = API_BASE_URL;
+</script>
   <script src="app.js"></script>
   <script>
     const API = '/api';
@@ -910,6 +925,16 @@
     socket.on('challenges_updated', () => loadChallenges());
 
     loadCommunity();
+    // Monthly points reset check
+    (function checkMonthlyReset(){
+      const now = new Date();
+      const currentMonth = now.getFullYear()+'-'+(now.getMonth()+1);
+      const last = localStorage.getItem('wa_last_rank_month');
+      if(last && last!==currentMonth){
+        showToast('🎉 New month! Rankings reset. Climb the leaderboard!');
+      }
+      localStorage.setItem('wa_last_rank_month', currentMonth);
+    })();
     loadRanks();
     loadChallenges();
     loadAvailableCoaches();
@@ -933,40 +958,38 @@
 
     // Load published coach availabilities from localStorage
     // In real app: GET /api/coach/availability?published=true
-    function loadAvailableCoaches() {
+    async function loadAvailableCoaches() {
       allAvailableCoaches = [];
-      // Scan ALL localStorage keys for published coach availabilities
-      // Coach page saves under 'wa_coach_availability' AND 'wa_coach_availability_{coachId}'
       const seen = new Set();
+      // 1. Try backend API first
+      try {
+        const res = await fetch(API + '/coach/availability', {
+          headers: {'Authorization': 'Bearer ' + getToken()}
+        });
+        if (res.ok) {
+          const d = await res.json();
+          if (d?.coaches?.length) {
+            d.coaches.forEach(c => {
+              const uid = String(c.coachId || c.coachName || Math.random());
+              if (!seen.has(uid)) { seen.add(uid); allAvailableCoaches.push({...c, isPublished:true}); }
+            });
+          }
+        }
+      } catch(e) { console.log('Coach API unavailable, using localStorage'); }
+      // 2. Also scan localStorage
       for(let i = 0; i < localStorage.length; i++){
         const k = localStorage.key(i);
-        if(k && k.startsWith('wa_coach_availability') && !k.endsWith('_draft')){
+        if(k && k.startsWith('wa_coach_availability') && !k.endsWith('_draft') && !k.endsWith('_history')){
           try{
-            const d = JSON.parse(localStorage.getItem(k) || 'null');
+            const d = JSON.parse(localStorage.getItem(k)||'null');
             if(d && d.isPublished){
-              // Deduplicate by coachId
-              const uid = d.coachId || d.coachName || k;
-              if(!seen.has(uid)){
-                seen.add(uid);
-                allAvailableCoaches.push(d);
-              }
+              const uid = String(d.coachId || d.coachName || k);
+              if(!seen.has(uid)){ seen.add(uid); allAvailableCoaches.push(d); }
             }
           }catch(e){}
         }
       }
-      // Also try backend and merge
-      fetch('/api/coach/availability', {
-        headers: {'Authorization': 'Bearer ' + getToken()}
-      }).then(r => r.ok ? r.json() : null).then(d => {
-        if(d?.coaches?.length){
-          d.coaches.forEach(c => {
-            if(!allAvailableCoaches.find(x => x.coachId === c.coachId)){
-              allAvailableCoaches.push({...c, isPublished: true});
-            }
-          });
-          filterCoaches();
-        }
-      }).catch(() => {});
+      console.log('Coaches loaded:', allAvailableCoaches.length, allAvailableCoaches);
       filterCoaches();
     }
 
@@ -998,9 +1021,11 @@
     function filterCoaches(){
       const tz = document.getElementById('flt-tz')?.value || '';
       const spec = document.getElementById('flt-spec')?.value || '';
-      let filtered = allAvailableCoaches;
-      if(tz) filtered = filtered.filter(c=>c.timezone===tz);
-      if(spec) filtered = filtered.filter(c=>c.specialities?.includes(spec));
+      let filtered = allAvailableCoaches.filter(x=>x.isPublished);
+      if(tz) filtered = filtered.filter(c => c.timezone && c.timezone.includes(tz.split(' ')[0]));
+      if(spec) filtered = filtered.filter(c =>
+        Array.isArray(c.specialities) ? c.specialities.some(s=>s.toLowerCase().includes(spec.toLowerCase())) : false
+      );
       renderCoaches(filtered);
     }
 
@@ -1163,6 +1188,10 @@
       if(e.key==='wa_coaches_updated' || (e.key && e.key.startsWith('wa_coach_availability') && !e.key.endsWith('_draft'))) loadAvailableCoaches();
     });
   </script>
+<script>
+function toggleMobileMenu(){const m=document.getElementById('mobileMenu'),b=document.getElementById('hamburgerBtn');if(!m)return;m.classList.toggle('open');b.classList.toggle('open');}
+document.addEventListener('click',function(e){const m=document.getElementById('mobileMenu'),b=document.getElementById('hamburgerBtn');if(m&&b&&!m.contains(e.target)&&!b.contains(e.target)){m.classList.remove('open');b.classList.remove('open');}});
+</script>
 </body>
 
 </html>

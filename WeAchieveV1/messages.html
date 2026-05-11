@@ -405,13 +405,21 @@
     <a href="index.html" class="nav-brand"><svg viewBox="0 0 24 24">
         <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
       </svg>WeAchieve</a>
-    <div class="nav-links">
+    <div class="nav-links" id="navLinks">
       <a href="community.html">Community</a>
       <a href="profile_achiever.html">Profile</a>
-      <a href="progress.html">Progress</a>
+      <a href="#" id="progressNavLink">Progress</a>
       <a href="settings.html">Settings</a>
     </div>
-  </nav>
+    <button class="hamburger" id="hamburgerBtn" onclick="toggleMobileMenu()" aria-label="Menu">
+    <span></span><span></span><span></span>
+  </button>
+</nav>
+<div class="nav-mobile-menu" id="mobileMenu">
+  <a href="community.html">🌐 Community</a>
+  <a href="#" id="mobileProgressLink">📊 Progress</a>
+  <a href="settings.html">⚙️ Settings</a>
+</div>
 
   <div class="messages-wrap">
     <div class="sidebar">
@@ -841,6 +849,41 @@
     }
 
     loadFriends(); loadRequests();
+
+    // ── Fix nav links based on user role ──
+    (function fixNav(){
+      const u = getUser();
+      const isCoach = u?.role === 'coach';
+      // Desktop progress link
+      const desktopLink = document.getElementById('progressNavLink');
+      if (desktopLink) {
+        desktopLink.href = isCoach ? 'Progresses.html' : 'progress.html';
+        desktopLink.textContent = isCoach ? 'Progresses' : 'Progress';
+      }
+      // Mobile progress link
+      const mobileLink = document.getElementById('mobileProgressLink');
+      if (mobileLink) {
+        mobileLink.href = isCoach ? 'Progresses.html' : 'progress.html';
+        mobileLink.textContent = isCoach ? '📊 Progresses' : '📊 Progress';
+      }
+    })();
+
+    // ── Hamburger menu ──
+    function toggleMobileMenu() {
+      const menu = document.getElementById('mobileMenu');
+      const btn = document.getElementById('hamburgerBtn');
+      if (!menu) return;
+      menu.classList.toggle('open');
+      btn.classList.toggle('open');
+    }
+    document.addEventListener('click', function(e) {
+      const menu = document.getElementById('mobileMenu');
+      const btn = document.getElementById('hamburgerBtn');
+      if (menu && btn && !menu.contains(e.target) && !btn.contains(e.target)) {
+        menu.classList.remove('open');
+        btn.classList.remove('open');
+      }
+    });
   </script>
 </body>
 
