@@ -675,9 +675,32 @@
     body.bg-active.bg-light .modal,
     body.bg-active.bg-light .coach-popup,
     body.bg-active.bg-light .coach-mini-card {
-      background: rgba(255, 255, 255, .62) !important;
+      background: rgba(255, 255, 255, .82) !important;
       border-color: rgba(0, 0, 0, .08) !important;
       backdrop-filter: blur(6px);
+    }
+
+    body.bg-active.bg-light .profile-name,
+    body.bg-active.bg-light .sec-title,
+    body.bg-active.bg-light .notes-card h4,
+    body.bg-active.bg-light .notes-text,
+    body.bg-active.bg-light .todo-table th,
+    body.bg-active.bg-light .todo-table td,
+    body.bg-active.bg-light .goal-section-lbl,
+    body.bg-active.bg-light .habit-lbl,
+    body.bg-active.bg-light .goal-lbl,
+    body.bg-active.bg-light .task-name,
+    body.bg-active.bg-light .cal-header,
+    body.bg-active.bg-light .coach-mini-name,
+    body.bg-active.bg-light .cp-name,
+    body.bg-active.bg-light .cal-day,
+    body.bg-active.bg-light .empty-state,
+    body.bg-active.bg-light .coach-mini-status,
+    body.bg-active.bg-light .cp-status,
+    body.bg-active.bg-light .cp-exp-list,
+    body.bg-active.bg-light .cp-note,
+    body.bg-active.bg-light .profile-pts {
+      color: #1a1a1a !important;
     }
 
 
@@ -1245,6 +1268,29 @@
       border-color: #6366f1;
       color: #6366f1;
       background: #ede9fe;
+    }
+
+    /* ── Responsive: Tablet & Mobile ── */
+    @media (max-width: 900px) {
+      .page-layout {
+        grid-template-columns: 1fr;
+      }
+      .sidebar {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+      }
+      .profile-card { grid-column: 1 / -1; }
+    }
+    @media (max-width: 600px) {
+      .page-layout { padding: .75rem; gap: .75rem; }
+      .sidebar { grid-template-columns: 1fr; }
+      .hg-row { grid-template-columns: 1fr; }
+      .section-card { padding: 1rem; }
+      .ai-panel { width: 100%; max-width: 100%; top: 56px; }
+      .bg-picker-btn span { display: none; }
+      .todo-table th:nth-child(3),
+      .todo-table td:nth-child(3) { display: none; }
     }
   </style>
 </head>
@@ -2719,27 +2765,6 @@
     let aiInitialized = false;
 
     function toggleAIPanel() {
-      // AI Coach is a Premium feature
-      const u = getUser();
-      if (!u?.isPremium && u?.role !== 'coach') {
-        showToast('⭐ AI Coach is a Premium feature. Upgrade in Settings to unlock it!', 'error');
-        const panel = document.getElementById('aiPanel');
-        aiOpen = !aiOpen;
-        panel.classList.toggle('open', aiOpen);
-        if (aiOpen) {
-          document.getElementById('aiMessages').innerHTML = `
-            <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:1rem;padding:1.5rem;text-align:center;">
-              <div style="font-size:2.5rem;">⭐</div>
-              <div style="font-family:var(--font);font-size:.95rem;font-weight:700;">Unlock AI Coach</div>
-              <div style="font-size:.82rem;color:var(--text-muted);line-height:1.6;">The WeAchieve AI Coach creates personalised plans, schedules tasks across days, and helps you stay on track. Available on Premium.</div>
-              <a href="settings.html" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border:none;border-radius:10px;padding:.65rem 1.5rem;font-family:var(--font);font-size:.85rem;font-weight:700;cursor:pointer;text-decoration:none;margin-top:.5rem;">⭐ Upgrade to Premium</a>
-            </div>`;
-          document.getElementById('aiChips').innerHTML = '';
-          document.getElementById('aiInput').disabled = true;
-          document.getElementById('aiSendBtn').disabled = true;
-        }
-        return;
-      }
       aiOpen = !aiOpen;
       document.getElementById('aiPanel').classList.toggle('open', aiOpen);
       if (aiOpen && !aiInitialized) {

@@ -58,6 +58,16 @@ body{overflow-x:hidden;}
   .steps{grid-template-columns:1fr 1fr;}
   .roles-grid{grid-template-columns:1fr;}
   .how-section,.roles-section,.faq-section{padding-left:1.5rem;padding-right:1.5rem;}
+  .cta-banner{padding:2.5rem 1.5rem;}
+  .cta-banner h2{font-size:1.5rem;}
+}
+@media(max-width:480px){
+  .hero{padding:2rem 1rem;}
+  .hero-text h1{font-size:2.2rem;}
+  .features{padding:1.5rem 1rem;}
+  .steps{grid-template-columns:1fr;}
+  .how-section,.roles-section,.faq-section{padding-left:1rem;padding-right:1rem;}
+  .cta-banner{padding:2rem 1rem;}
 }
 </style>
 </head>
@@ -72,7 +82,15 @@ body{overflow-x:hidden;}
     <a href="login.html" class="btn btn-outline btn-sm">Login/Register</a>
     <a href="contact.html" class="btn btn-dark btn-sm">Contact Us</a>
   </div>
+  <button class="hamburger" id="hamburgerBtn" onclick="toggleMobileMenu()" aria-label="Menu">
+    <span></span><span></span><span></span>
+  </button>
 </nav>
+<div class="nav-mobile-menu" id="mobileMenu">
+  <a href="learnmore.html">📖 Learn More</a>
+  <a href="login.html">🔑 Login / Register</a>
+  <a href="contact.html">📬 Contact Us</a>
+</div>
 
 <section class="hero">
   <div class="hero-text">
@@ -195,6 +213,14 @@ body{overflow-x:hidden;}
 <script src="app.js"></script>
 <script>
 function toggleFaq(el){el.parentElement.classList.toggle('open');}
+function toggleMobileMenu(){
+  const m=document.getElementById('mobileMenu'),b=document.getElementById('hamburgerBtn');
+  if(!m)return;m.classList.toggle('open');b.classList.toggle('open');
+}
+document.addEventListener('click',function(e){
+  const m=document.getElementById('mobileMenu'),b=document.getElementById('hamburgerBtn');
+  if(m&&b&&!m.contains(e.target)&&!b.contains(e.target)){m.classList.remove('open');b.classList.remove('open');}
+});
 </script>
 </body>
 </html>
