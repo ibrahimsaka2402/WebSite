@@ -143,6 +143,7 @@ const pool = mysql.createPool({
 
     // ── Missing columns for full feature set ──
     const alterations = [
+        "ALTER TABLE users ADD UNIQUE (email)",
         "ALTER TABLE users ADD COLUMN streak INT DEFAULT 0",
         "ALTER TABLE users ADD COLUMN last_streak_date DATE NULL",
         "ALTER TABLE users ADD COLUMN isPremium TINYINT(1) DEFAULT 0",
@@ -263,11 +264,13 @@ const authMiddleware = (req, res, next) => {
 // ==========================================
 app.post('/api/auth/register', async (req, res) => {
     try {
-        const { firstName, lastName, email, password, role } = req.body;
+        let { firstName, lastName, email, password, role } = req.body;
 
         if (!firstName || !lastName || !email || !password || !role) {
             return res.status(400).json({ message: 'All fields are required' });
         }
+
+        email = email.trim().toLowerCase();
 
         // Check if email is already taken
         const [existing] = await pool.query('SELECT * FROM users WHERE email = ?', [email]);
@@ -313,11 +316,13 @@ app.post('/api/auth/register', async (req, res) => {
 // ==========================================
 app.post('/api/auth/login', async (req, res) => {
     try {
-        const { email, password } = req.body;
+        let { email, password } = req.body;
 
         if (!email || !password) {
             return res.status(400).json({ message: 'Email and password are required' });
         }
+
+        email = email.trim().toLowerCase();
 
         const [users] = await pool.query('SELECT * FROM users WHERE email = ?', [email]);
         if (users.length === 0) {
@@ -370,7 +375,9 @@ app.post('/api/auth/google', async (req, res) => {
             audience: GOOGLE_CLIENT_ID,
         });
         const payload = ticket.getPayload();
-        const { email, given_name, family_name } = payload;
+        let { email, given_name, family_name } = payload;
+        
+        if (email) email = email.trim().toLowerCase();
 
         // Check if user exists
         const [users] = await pool.query('SELECT * FROM users WHERE email = ?', [email]);
