@@ -487,6 +487,20 @@
     </div>
   </div>
 
+  <!-- WEBRTC CALL OVERLAY -->
+  <div id="callOverlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:9999; flex-direction:column; align-items:center; justify-content:center; color:#fff; font-family:var(--font);">
+    <h2 id="callStatusText" style="margin-bottom:1rem; font-size:2rem; font-weight:700;">Calling...</h2>
+    <div id="callVideos" style="display:none; width:80%; max-width:800px; position:relative; aspect-ratio:16/9; background:#111; border-radius:12px; overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,0.5); margin-bottom:2rem;">
+      <video id="remoteVideo" autoplay playsinline style="width:100%; height:100%; object-fit:cover;"></video>
+      <video id="localVideo" autoplay playsinline muted style="width:25%; position:absolute; bottom:20px; right:20px; border-radius:8px; border:2px solid #fff; box-shadow:0 4px 12px rgba(0,0,0,0.3); background:#000;"></video>
+    </div>
+    <div style="display:flex; gap:1.5rem;" id="callControls">
+      <button id="btnAcceptCall" style="display:none; background:#22c55e; color:#fff; border:none; border-radius:50%; width:60px; height:60px; font-size:1.5rem; cursor:pointer; box-shadow:0 4px 15px rgba(34,197,94,0.4);">📞</button>
+      <button id="btnRejectCall" style="display:none; background:#ef4444; color:#fff; border:none; border-radius:50%; width:60px; height:60px; font-size:1.5rem; cursor:pointer; box-shadow:0 4px 15px rgba(239,68,68,0.4);">✖</button>
+      <button id="btnEndCall" style="display:none; background:#ef4444; color:#fff; border:none; border-radius:50%; width:60px; height:60px; font-size:1.5rem; cursor:pointer; box-shadow:0 4px 15px rgba(239,68,68,0.4);">📞</button>
+    </div>
+  </div>
+
   <script src="/socket.io/socket.io.js"></script>
   <script src="app.js"></script>
   <script>
@@ -627,15 +641,35 @@
         const url = URL.createObjectURL(blob);
         // Add voice bubble locally
         if (!localMsgs[activeFriendId]) localMsgs[activeFriendId] = [];
+        const msgIndex = localMsgs[activeFriendId].length;
         localMsgs[activeFriendId].push({ mine: true, voice: true, audioUrl: url });
         renderMsgs();
-        // TODO: Upload blob to POST /api/messages/voice
-        // const formData = new FormData();
-        // formData.append('audio', blob, 'voice.webm');
-        // formData.append('receiverId', activeFriendId);
-        // fetch(API + '/messages/voice', { method: 'POST', headers: { Authorization: 'Bearer ' + getToken() }, body: formData }).catch(()=>{});
+
+        const formData = new FormData();
+        formData.append('audio', blob, 'voice.webm');
+        formData.append('receiverId', activeFriendId);
+
+        fetch(API + '/messages/audio', { 
+            method: 'POST', 
+            headers: { Authorization: 'Bearer ' + getToken() }, 
+            body: formData 
+        })
+        .then(res => res.json())
+        .then(data => {
+            if(data.audioUrl) {
+                localMsgs[activeFriendId][msgIndex].audioUrl = data.audioUrl;
+            }
+        })
+        .catch(console.error);
+
         showToast('🎤 Voice message sent!');
-        cancelRecording();
+
+        // Reset recording UI (don't call cancelRecording — it calls stop() again)
+        clearInterval(recTimerInterval);
+        document.getElementById('voiceBar').classList.remove('active');
+        document.getElementById('normalInputRow').style.display = 'flex';
+        audioChunks = [];
+        mediaRecorder = null;
       };
       mediaRecorder.stream.getTracks().forEach(t => t.stop());
       mediaRecorder.stop();
@@ -683,7 +717,26 @@
     async function loadMessages(friendId) {
       try {
         const res = await fetch(API + '/messages/' + friendId, { headers: { 'Authorization': 'Bearer ' + getToken() } });
-        if (res.ok) { const d = await res.json(); if (d.messages) localMsgs[friendId] = d.messages.map(m => ({ mine: m.sender_id === getUser()?.id, text: m.text })); }
+        if (res.ok) {
+          const d = await res.json();
+          if (d.messages) {
+            localMsgs[friendId] = d.messages.map(m => {
+              let parsed = { mine: m.sender_id === getUser()?.id };
+              if (m.type === 'audio') {
+                parsed.voice = true;
+                parsed.audioUrl = m.audio_url || m.audioUrl;
+              } else {
+                parsed.text = m.text;
+                // Detect old text-based call invites
+                if (m.text && m.text.includes('Join here: https://meet.google.com')) {
+                  parsed.callType = m.text.includes('Video') ? 'video' : 'audio';
+                  parsed.meetUrl = 'https://meet.google.com/new';
+                }
+              }
+              return parsed;
+            });
+          }
+        }
       } catch (e) { }
       renderMsgs();
     }
@@ -799,54 +852,204 @@
     }
 
     // ══════════════════════════════════════
-    // GOOGLE MEET CALLS
+    // WEBRTC PEER-TO-PEER CALLING
     // ══════════════════════════════════════
-    function startAudioCall() {
-      const friend = friends.find(f => f.id === activeFriendId);
-      if (!friend) { showToast('Select a conversation first to start a call.', 'error'); return; }
+    let peerConnection = null;
+    let localStream = null;
+    let remoteStream = null;
+    let currentCallType = 'audio';
+    let isCaller = false;
+    let callPeerId = null;
 
-      // Generate a unique Google Meet room link
-      // meet.google.com/new creates a fresh room each time — both users use the shared link
-      const meetUrl = 'https://meet.google.com/new';
+    const servers = {
+      iceServers: [
+        { urls: ['stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] }
+      ]
+    };
 
-      // Push call invite bubble locally
-      if (!localMsgs[activeFriendId]) localMsgs[activeFriendId] = [];
-      localMsgs[activeFriendId].push({ mine: true, callType: 'audio', meetUrl });
-      renderMsgs();
-
-      // Save the meet link as a real message to DB so friend receives it
-      const msgText = '📞 Audio call invitation — Join here: ' + meetUrl;
-      fetch(API + '/messages', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
-        body: JSON.stringify({ receiverId: activeFriendId, text: msgText })
-      }).catch(() => {});
-
-      // Open Google Meet for the caller
-      window.open(meetUrl, '_blank');
-      showToast('📞 Call invite sent to ' + friend.name + '! Google Meet is opening...');
+    function showCallOverlay(statusText, type, hasAcceptReject) {
+      document.getElementById('callOverlay').style.display = 'flex';
+      document.getElementById('callStatusText').textContent = statusText;
+      document.getElementById('btnEndCall').style.display = hasAcceptReject ? 'none' : 'block';
+      document.getElementById('btnAcceptCall').style.display = hasAcceptReject ? 'block' : 'none';
+      document.getElementById('btnRejectCall').style.display = hasAcceptReject ? 'block' : 'none';
+      
+      const vids = document.getElementById('callVideos');
+      vids.style.display = type === 'video' ? 'block' : 'none';
     }
 
-    function startVideoCall() {
-      const friend = friends.find(f => f.id === activeFriendId);
-      if (!friend) { showToast('Select a conversation first to start a call.', 'error'); return; }
-
-      const meetUrl = 'https://meet.google.com/new';
-
-      if (!localMsgs[activeFriendId]) localMsgs[activeFriendId] = [];
-      localMsgs[activeFriendId].push({ mine: true, callType: 'video', meetUrl });
-      renderMsgs();
-
-      const msgText = '📹 Video call invitation — Join here: ' + meetUrl;
-      fetch(API + '/messages', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
-        body: JSON.stringify({ receiverId: activeFriendId, text: msgText })
-      }).catch(() => {});
-
-      window.open(meetUrl, '_blank');
-      showToast('📹 Video call invite sent to ' + friend.name + '! Google Meet is opening...');
+    function hideCallOverlay() {
+      document.getElementById('callOverlay').style.display = 'none';
+      if (localStream) {
+        localStream.getTracks().forEach(t => t.stop());
+        localStream = null;
+      }
+      if (peerConnection) {
+        peerConnection.close();
+        peerConnection = null;
+      }
+      document.getElementById('localVideo').srcObject = null;
+      document.getElementById('remoteVideo').srcObject = null;
+      callPeerId = null;
     }
+
+    async function initLocalStream(type) {
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: type === 'video' });
+        document.getElementById('localVideo').srcObject = localStream;
+        return true;
+      } catch (err) {
+        showToast('Kamera veya Mikrofon izni reddedildi.', 'error');
+        return false;
+      }
+    }
+
+    function createPeerConnection() {
+      peerConnection = new RTCPeerConnection(servers);
+      remoteStream = new MediaStream();
+      document.getElementById('remoteVideo').srcObject = remoteStream;
+
+      if (localStream) {
+        localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+      }
+
+      peerConnection.ontrack = (event) => {
+        event.streams[0].getTracks().forEach(track => remoteStream.addTrack(track));
+      };
+
+      peerConnection.onicecandidate = (event) => {
+        if (event.candidate && globalSocket && callPeerId) {
+          globalSocket.emit('webrtc_ice_candidate', { to: callPeerId, candidate: event.candidate });
+        }
+      };
+      
+      peerConnection.onconnectionstatechange = () => {
+         if (peerConnection.connectionState === 'connected') {
+            document.getElementById('callStatusText').textContent = currentCallType === 'video' ? '' : 'Bağlandı 📞';
+         }
+         if (peerConnection.connectionState === 'disconnected' || peerConnection.connectionState === 'failed') {
+            hideCallOverlay();
+            showToast('Bağlantı koptu.', 'error');
+         }
+      };
+    }
+
+    async function startAudioCall() {
+      const friend = friends.find(f => f.id === activeFriendId);
+      if (!friend) { showToast('Arama başlatmak için bir kişi seçin.', 'error'); return; }
+      if (!friend.online) { showToast('Kullanıcı çevrimdışı, arama yapılamaz.', 'error'); return; }
+      
+      callPeerId = activeFriendId;
+      currentCallType = 'audio';
+      isCaller = true;
+      
+      const success = await initLocalStream('audio');
+      if (!success) return;
+
+      showCallOverlay(friend.name + ' Aranıyor...', 'audio', false);
+      createPeerConnection();
+
+      const offer = await peerConnection.createOffer();
+      await peerConnection.setLocalDescription(offer);
+      
+      if (globalSocket) globalSocket.emit('webrtc_offer', { 
+        to: callPeerId, 
+        caller: getUser().id, 
+        offer: offer, 
+        type: 'audio', 
+        callerName: getUser().name || getUser().firstName || 'Kullanıcı' 
+      });
+    }
+
+    async function startVideoCall() {
+      const friend = friends.find(f => f.id === activeFriendId);
+      if (!friend) { showToast('Arama başlatmak için bir kişi seçin.', 'error'); return; }
+      if (!friend.online) { showToast('Kullanıcı çevrimdışı, arama yapılamaz.', 'error'); return; }
+      
+      callPeerId = activeFriendId;
+      currentCallType = 'video';
+      isCaller = true;
+      
+      const success = await initLocalStream('video');
+      if (!success) return;
+
+      showCallOverlay(friend.name + ' Aranıyor...', 'video', false);
+      createPeerConnection();
+
+      const offer = await peerConnection.createOffer();
+      await peerConnection.setLocalDescription(offer);
+      
+      if (globalSocket) globalSocket.emit('webrtc_offer', { 
+        to: callPeerId, 
+        caller: getUser().id, 
+        offer: offer, 
+        type: 'video', 
+        callerName: getUser().name || getUser().firstName || 'Kullanıcı' 
+      });
+    }
+
+    document.getElementById('btnAcceptCall').onclick = async () => {
+      const success = await initLocalStream(currentCallType);
+      if (!success) {
+         if (globalSocket) globalSocket.emit('webrtc_call_rejected', { to: callPeerId });
+         hideCallOverlay();
+         return;
+      }
+      
+      showCallOverlay('Bağlanıyor...', currentCallType, false);
+      createPeerConnection();
+      
+      await peerConnection.setRemoteDescription(window.pendingOffer);
+      const answer = await peerConnection.createAnswer();
+      await peerConnection.setLocalDescription(answer);
+      
+      if (globalSocket) globalSocket.emit('webrtc_answer', { to: callPeerId, answer: answer });
+    };
+
+    document.getElementById('btnRejectCall').onclick = () => {
+      if (globalSocket && callPeerId) globalSocket.emit('webrtc_call_rejected', { to: callPeerId });
+      hideCallOverlay();
+    };
+
+    document.getElementById('btnEndCall').onclick = () => {
+      if (globalSocket && callPeerId) globalSocket.emit('webrtc_call_ended', { to: callPeerId });
+      hideCallOverlay();
+    };
+
+    // Attach WebRTC socket listeners after globalSocket is ready (app.js runs first then this inline script)
+    // DOMContentLoaded already fired so we use setTimeout to wait for initGlobalSocket() in app.js
+    function attachWebRTCListeners() {
+      if (!globalSocket) { setTimeout(attachWebRTCListeners, 300); return; }
+
+      globalSocket.on('webrtc_offer', async (data) => {
+        callPeerId = data.caller;
+        currentCallType = data.type;
+        isCaller = false;
+        window.pendingOffer = data.offer;
+        showCallOverlay(data.callerName + ' Arıyor...', data.type, true);
+      });
+
+      globalSocket.on('webrtc_answer', async (data) => {
+        if (!peerConnection) return;
+        await peerConnection.setRemoteDescription(data.answer);
+      });
+
+      globalSocket.on('webrtc_ice_candidate', async (data) => {
+        if (!peerConnection) return;
+        try { await peerConnection.addIceCandidate(data.candidate); } catch(e) {}
+      });
+
+      globalSocket.on('webrtc_call_rejected', () => {
+        showToast('Arama reddedildi.', 'error');
+        hideCallOverlay();
+      });
+
+      globalSocket.on('webrtc_call_ended', () => {
+        showToast('Karşı taraf aramayı sonlandırdı.');
+        hideCallOverlay();
+      });
+    }
+    attachWebRTCListeners();
 
     loadFriends(); loadRequests();
 

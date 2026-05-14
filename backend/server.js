@@ -34,10 +34,28 @@ const { Server } = require("socket.io");
 const io = new Server(server, { cors: { origin: "*" } });
 
 const path = require('path');
+const fs = require('fs');
+const multer = require('multer');
+
+const uploadDir = path.join(__dirname, 'uploads');
+if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir);
+}
+
+const storage = multer.diskStorage({
+    destination: function (req, file, cb) {
+        cb(null, uploadDir);
+    },
+    filename: function (req, file, cb) {
+        cb(null, 'audio_' + Date.now() + '.webm');
+    }
+});
+const upload = multer({ storage: storage });
 
 app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, '../WeAchieveV1')));
+app.use('/uploads', express.static(uploadDir));
 
 const PORT = 5000;
 const JWT_SECRET = process.env.JWT_SECRET || 'super_secret_weachieve_key_123';
@@ -233,6 +251,23 @@ const activeSockets = {};
 io.on('connection', (socket) => {
     socket.on('register', (userId) => {
         if (userId) activeSockets[userId] = socket.id;
+    });
+
+    // WebRTC Signaling
+    socket.on('webrtc_offer', (data) => {
+        if (activeSockets[data.to]) io.to(activeSockets[data.to]).emit('webrtc_offer', data);
+    });
+    socket.on('webrtc_answer', (data) => {
+        if (activeSockets[data.to]) io.to(activeSockets[data.to]).emit('webrtc_answer', data);
+    });
+    socket.on('webrtc_ice_candidate', (data) => {
+        if (activeSockets[data.to]) io.to(activeSockets[data.to]).emit('webrtc_ice_candidate', data);
+    });
+    socket.on('webrtc_call_rejected', (data) => {
+        if (activeSockets[data.to]) io.to(activeSockets[data.to]).emit('webrtc_call_rejected', data);
+    });
+    socket.on('webrtc_call_ended', (data) => {
+        if (activeSockets[data.to]) io.to(activeSockets[data.to]).emit('webrtc_call_ended', data);
     });
 
     socket.on('disconnect', () => {
@@ -566,18 +601,12 @@ ${message}
             `
         };
 
-        transporter.sendMail(mailOptions, (error, info) => {
-            if (error) {
-                console.error('Email sending error:', error);
-            } else {
-                console.log('Email sent successfully: ' + info.response);
-            }
-        });
-
+        await transporter.sendMail(mailOptions);
+        console.log('Contact Us Email sent successfully');
         res.status(200).json({ message: 'Your message has been sent successfully' });
     } catch (err) {
         console.error("Contact Us Error:", err);
-        res.status(500).json({ message: 'Mesaj iletilemedi' });
+        res.status(500).json({ message: 'E-posta gönderilirken bir hata oluştu. Lütfen mail ayarlarınızı kontrol edin.' });
     }
 });
 
@@ -769,6 +798,28 @@ app.post('/api/messages', authMiddleware, async (req, res) => {
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: 'Error' });
+    }
+});
+
+app.post('/api/messages/audio', authMiddleware, upload.single('audio'), async (req, res) => {
+    try {
+        const receiverId = req.body.receiverId;
+        if (!receiverId || !req.file) return res.status(400).json({ message: 'Invalid parameter' });
+
+        const audioUrl = '/uploads/' + req.file.filename;
+
+        const [result] = await pool.query('INSERT INTO messages (sender_id, receiver_id, type, audio_url) VALUES (?,?,?,?)', [req.userId, receiverId, 'audio', audioUrl]);
+
+        const msgObj = { id: result.insertId, sender_id: req.userId, receiver_id: receiverId, type: 'audio', audioUrl: audioUrl, created_at: new Date() };
+
+        if (activeSockets[receiverId]) {
+            io.to(activeSockets[receiverId]).emit('new_message', msgObj);
+        }
+
+        res.status(201).json({ message: 'Sent', audioUrl });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Error uploading audio' });
     }
 });
 
@@ -1501,18 +1552,23 @@ setInterval(async () => {
         for (let todo of todos) {
             const [hours, minutes] = todo.time.split(':').map(Number);
             if (todo.notified === 1 || (hours < currentHours || (hours === currentHours && minutes <= currentMinutes))) {
+                
+                // 1. Real-time Socket Notification
+                if (activeSockets[todo.user_id]) {
+                    io.to(activeSockets[todo.user_id]).emit('todo_overdue', { id: todo.id, name: todo.name, persistent: todo.notified === 1 });
+                }
+
+                // 2. Web Push Notifications
                 const [subs] = await pool.query('SELECT subscription_data FROM push_subscriptions WHERE user_id = ?', [todo.user_id]);
                 if (subs.length > 0) {
-                    let sentSuccessfully = false;
                     for (let sub of subs) {
                         try {
                             const pushSubscription = JSON.parse(sub.subscription_data);
                             const payload = JSON.stringify({
-                                title: 'Task Reminder 📋',
-                                body: `You haven't completed your task "${todo.name}" yet! ${todo.notified === 1 ? '(Persistent reminder)' : ''}`
+                                title: 'Görev Hatırlatması 📋',
+                                body: `"${todo.name}" görevini henüz tamamlamadınız! ${todo.notified === 1 ? '(Tekrarlayan hatırlatma)' : ''}`
                             });
                             await webpush.sendNotification(pushSubscription, payload);
-                            sentSuccessfully = true;
                         } catch (e) {
                             console.error("Todo push notification error:", e.message || e);
                             if (e.statusCode === 410) {
@@ -1520,10 +1576,10 @@ setInterval(async () => {
                             }
                         }
                     }
-                    if (sentSuccessfully) {
-                        await pool.query('UPDATE todos SET notified = 1, last_notified_at = NOW() WHERE id = ?', [todo.id]);
-                    }
                 }
+                
+                // 3. ALWAYS mark as notified to prevent infinite loops and DB overload
+                await pool.query('UPDATE todos SET notified = 1, last_notified_at = NOW() WHERE id = ?', [todo.id]);
             }
         }
     } catch (err) {

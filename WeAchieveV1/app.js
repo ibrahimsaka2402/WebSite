@@ -50,7 +50,19 @@ function initGlobalSocket() {
     showToast('New message! 💬');
     if (typeof localMsgs !== 'undefined' && msg && msg.sender_id) {
       if (!localMsgs[msg.sender_id]) localMsgs[msg.sender_id] = [];
-      localMsgs[msg.sender_id].push({ mine: false, text: msg.text });
+      let newMsg = { mine: false };
+      if (msg.type === 'audio') {
+        newMsg.voice = true;
+        newMsg.audioUrl = msg.audioUrl;
+      } else {
+        newMsg.text = msg.text;
+        // Detect call invites if sent as text from older clients
+        if (msg.text && msg.text.includes('Join here: https://meet.google.com')) {
+          newMsg.callType = msg.text.includes('Video') ? 'video' : 'audio';
+          newMsg.meetUrl = 'https://meet.google.com/new';
+        }
+      }
+      localMsgs[msg.sender_id].push(newMsg);
       if (typeof activeFriendId !== 'undefined' && activeFriendId === msg.sender_id && typeof renderMsgs === 'function') {
         renderMsgs();
       }
@@ -72,6 +84,15 @@ function initGlobalSocket() {
       tasks.unshift(todo);
       if (typeof renderTodos === 'function') renderTodos();
     }
+  });
+
+  // Real-time notification for overdue tasks
+  globalSocket.on('todo_overdue', (data) => {
+    const msg = data.persistent 
+        ? `⏰ Hatırlatma: "${data.name}" görevini hala yapmadınız!` 
+        : `⏰ Zamanı doldu: "${data.name}" görevini tamamlamayı unuttunuz!`;
+    showToast(msg, 'warning');
+    sendBrowserNotification('Görev Zamanı Geçti', msg);
   });
 
   // A new coaching request arrived (for coaches)

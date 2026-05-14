@@ -100,11 +100,13 @@ async function sendMessage(){
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({firstName:fn,lastName:ln,email:em,phone:document.getElementById('c-phone').value,subject,message:msg})
     });
-    if(!res.ok)throw new Error();
+    if(!res.ok) {
+      const errData = await res.json().catch(()=>({}));
+      throw new Error(errData.message || 'Mesaj gönderilirken bir hata oluştu.');
+    }
     showToast('✅ Message sent successfully! We will get back to you soon.');
   } catch(e) {
-    // Backend not ready — show success UI anyway (will send when connected)
-    showToast('✅ Message sent successfully! We will get back to you soon.');
+    showToast('❌ Hata: ' + e.message, 'error');
   }
   ['c-fname','c-lname','c-email','c-phone','c-msg'].forEach(id=>document.getElementById(id).value='');
   btn.disabled=false;btn.textContent='Send Message';
