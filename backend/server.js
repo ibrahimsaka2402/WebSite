@@ -127,6 +127,9 @@ const pool = mysql.createPool({
                 done TINYINT(1) DEFAULT 0,
                 notified TINYINT(1) DEFAULT 0,
                 last_completed_at TIMESTAMP NULL,
+                start_date DATE NULL,
+                end_date DATE NULL,
+                times JSON NULL,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         `);
@@ -137,12 +140,15 @@ const pool = mysql.createPool({
             'ALTER TABLE habits ADD COLUMN IF NOT EXISTS target INT DEFAULT 0',
             'ALTER TABLE habits ADD COLUMN IF NOT EXISTS current INT DEFAULT 0',
             'ALTER TABLE habits ADD COLUMN IF NOT EXISTS unit VARCHAR(50)',
-            'ALTER TABLE habits ADD COLUMN IF NOT EXISTS assigned_by INT NULL'
+            'ALTER TABLE habits ADD COLUMN IF NOT EXISTS assigned_by INT NULL',
+            'ALTER TABLE habits ADD COLUMN IF NOT EXISTS start_date DATE NULL',
+            'ALTER TABLE habits ADD COLUMN IF NOT EXISTS end_date DATE NULL',
+            'ALTER TABLE habits ADD COLUMN IF NOT EXISTS times JSON NULL'
         ];
         for (const colSql of habitColumns) {
             try { await pool.query(colSql); } catch (e) {
                 // Fallback for MySQL versions that don't support ADD COLUMN IF NOT EXISTS
-                if (colSql.includes('target')) {
+                if (colSql.includes('target') && !colSql.includes('start')) {
                     try { await pool.query('ALTER TABLE habits ADD COLUMN target INT DEFAULT 0'); } catch (err) { }
                 } else if (colSql.includes('current')) {
                     try { await pool.query('ALTER TABLE habits ADD COLUMN current INT DEFAULT 0'); } catch (err) { }
@@ -154,10 +160,30 @@ const pool = mysql.createPool({
                     try { await pool.query('ALTER TABLE habits ADD COLUMN done TINYINT(1) DEFAULT 0'); } catch (err) { }
                 } else if (colSql.includes('assigned_by')) {
                     try { await pool.query('ALTER TABLE habits ADD COLUMN assigned_by INT NULL'); } catch (err) { }
+                } else if (colSql.includes('start_date')) {
+                    try { await pool.query('ALTER TABLE habits ADD COLUMN start_date DATE NULL'); } catch (err) { }
+                } else if (colSql.includes('end_date')) {
+                    try { await pool.query('ALTER TABLE habits ADD COLUMN end_date DATE NULL'); } catch (err) { }
+                } else if (colSql.includes('times')) {
+                    try { await pool.query('ALTER TABLE habits ADD COLUMN times JSON NULL'); } catch (err) { }
                 }
             }
         }
+        // Migrate existing habits: set start_date to created_at date if null
+        try { await pool.query('UPDATE habits SET start_date = DATE(created_at) WHERE start_date IS NULL'); } catch (err) { }
     } catch (e) { console.error('Habits table error:', e); }
+
+    // habit_logs: add time_slot column for per-time-slot completion tracking
+    try {
+        await pool.query('ALTER TABLE habit_logs ADD COLUMN time_slot VARCHAR(10) NULL');
+    } catch (e) { /* column already exists */ }
+    // Drop old unique key and add new one that includes time_slot
+    try {
+        await pool.query('ALTER TABLE habit_logs DROP INDEX unique_log');
+    } catch (e) { /* already dropped */ }
+    try {
+        await pool.query('ALTER TABLE habit_logs ADD UNIQUE KEY unique_log_ts (habit_id, completed_date, time_slot)');
+    } catch (e) { /* already exists */ }
 
     // ── Missing columns for full feature set ──
     const alterations = [
@@ -1420,10 +1446,17 @@ app.patch('/api/todos/:id/toggle', authMiddleware, async (req, res) => {
 app.get('/api/habits', authMiddleware, async (req, res) => {
     try {
         const [rows] = await pool.query(
-            'SELECT id, name, target, `current`, unit, interval_hours, done FROM habits WHERE user_id = ? ORDER BY created_at DESC',
+            'SELECT id, name, target, `current`, unit, interval_hours, done, start_date, end_date, times FROM habits WHERE user_id = ? ORDER BY created_at DESC',
             [req.userId]
         );
-        res.status(200).json({ habits: rows });
+        // Parse times JSON and format dates for frontend
+        const habits = rows.map(h => ({
+            ...h,
+            start_date: h.start_date ? new Date(h.start_date).toISOString().split('T')[0] : null,
+            end_date: h.end_date ? new Date(h.end_date).toISOString().split('T')[0] : null,
+            times: h.times ? (typeof h.times === 'string' ? JSON.parse(h.times) : h.times) : []
+        }));
+        res.status(200).json({ habits });
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: 'Error' });
@@ -1432,15 +1465,16 @@ app.get('/api/habits', authMiddleware, async (req, res) => {
 
 // POST Habit
 app.post('/api/habits', authMiddleware, async (req, res) => {
-    const { name, target, current, unit, cycleHours } = req.body;
+    const { name, target, current, unit, cycleHours, startDate, endDate, times } = req.body;
     try {
         if (!name) return res.status(400).json({ message: 'Ad zorunludur' });
 
+        const timesJson = times && times.length ? JSON.stringify(times) : null;
         const [result] = await pool.query(
-            'INSERT INTO habits (user_id, name, target, current, unit, interval_hours) VALUES (?, ?, ?, ?, ?, ?)',
-            [req.userId, name, target || 0, current || 0, unit || '', cycleHours || 24]
+            'INSERT INTO habits (user_id, name, target, current, unit, interval_hours, start_date, end_date, times) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [req.userId, name, target || 0, current || 0, unit || '', cycleHours || 0, startDate || null, endDate || null, timesJson]
         );
-        res.status(201).json({ id: result.insertId, name, interval_hours: cycleHours || 24, done: 0 });
+        res.status(201).json({ id: result.insertId, name, interval_hours: cycleHours || 0, done: 0, start_date: startDate || null, end_date: endDate || null, times: times || [] });
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: 'Error' });
@@ -1458,22 +1492,54 @@ app.delete('/api/habits/:id', authMiddleware, async (req, res) => {
     }
 });
 
-// PATCH Toggle Habit Done
+// PATCH Toggle Habit Done (supports per-time-slot toggling)
 app.patch('/api/habits/:id/toggle', authMiddleware, async (req, res) => {
     try {
-        const [habit] = await pool.query('SELECT done FROM habits WHERE id = ? AND user_id = ?', [req.params.id, req.userId]);
+        const { timeSlot } = req.body || {};
+        const [habit] = await pool.query('SELECT done, times FROM habits WHERE id = ? AND user_id = ?', [req.params.id, req.userId]);
         if (habit.length > 0) {
-            const newDone = habit[0].done ? 0 : 1;
-            await pool.query(
-                'UPDATE habits SET done = ?, notified = 0, last_completed_at = IF(? = 1, NOW(), last_completed_at) WHERE id = ?',
-                [newDone, newDone, req.params.id]
-            );
+            const ts = timeSlot || null;
 
-            // Log history update
-            if (newDone === 1) {
-                await pool.query('INSERT IGNORE INTO habit_logs (habit_id, user_id, completed_date) VALUES (?, ?, CURDATE())', [req.params.id, req.userId]);
+            if (ts) {
+                // Per-time-slot toggle: check if this specific slot is already logged
+                const [existing] = await pool.query(
+                    'SELECT id FROM habit_logs WHERE habit_id = ? AND user_id = ? AND completed_date = CURDATE() AND time_slot = ?',
+                    [req.params.id, req.userId, ts]
+                );
+                if (existing.length > 0) {
+                    await pool.query(
+                        'DELETE FROM habit_logs WHERE habit_id = ? AND user_id = ? AND completed_date = CURDATE() AND time_slot = ?',
+                        [req.params.id, req.userId, ts]
+                    );
+                } else {
+                    await pool.query(
+                        'INSERT INTO habit_logs (habit_id, user_id, completed_date, time_slot) VALUES (?, ?, CURDATE(), ?)',
+                        [req.params.id, req.userId, ts]
+                    );
+                }
+                // Check if ALL time slots for today are now completed
+                const habitTimes = habit[0].times ? (typeof habit[0].times === 'string' ? JSON.parse(habit[0].times) : habit[0].times) : [];
+                const [completedSlots] = await pool.query(
+                    'SELECT time_slot FROM habit_logs WHERE habit_id = ? AND user_id = ? AND completed_date = CURDATE() AND time_slot IS NOT NULL',
+                    [req.params.id, req.userId]
+                );
+                const allDone = habitTimes.length > 0 && completedSlots.length >= habitTimes.length;
+                await pool.query(
+                    'UPDATE habits SET done = ?, notified = 0, last_completed_at = IF(? = 1, NOW(), last_completed_at) WHERE id = ?',
+                    [allDone ? 1 : 0, allDone ? 1 : 0, req.params.id]
+                );
             } else {
-                await pool.query('DELETE FROM habit_logs WHERE habit_id = ? AND user_id = ? AND completed_date = CURDATE()', [req.params.id, req.userId]);
+                // Legacy toggle (no time slots)
+                const newDone = habit[0].done ? 0 : 1;
+                await pool.query(
+                    'UPDATE habits SET done = ?, notified = 0, last_completed_at = IF(? = 1, NOW(), last_completed_at) WHERE id = ?',
+                    [newDone, newDone, req.params.id]
+                );
+                if (newDone === 1) {
+                    await pool.query('INSERT IGNORE INTO habit_logs (habit_id, user_id, completed_date, time_slot) VALUES (?, ?, CURDATE(), NULL)', [req.params.id, req.userId]);
+                } else {
+                    await pool.query('DELETE FROM habit_logs WHERE habit_id = ? AND user_id = ? AND completed_date = CURDATE() AND time_slot IS NULL', [req.params.id, req.userId]);
+                }
             }
         }
         res.status(200).json({ message: 'Status updated' });
@@ -1486,10 +1552,11 @@ app.patch('/api/habits/:id/toggle', authMiddleware, async (req, res) => {
 // PUT Update Habit
 app.put('/api/habits/:id', authMiddleware, async (req, res) => {
     try {
-        const { name, target, current, unit, cycleHours } = req.body;
+        const { name, target, current, unit, cycleHours, startDate, endDate, times } = req.body;
+        const timesJson = times && times.length ? JSON.stringify(times) : null;
         await pool.query(
-            'UPDATE habits SET name = ?, target = ?, current = ?, unit = ?, interval_hours = ? WHERE id = ? AND user_id = ?',
-            [name, target, current, unit, cycleHours || 6, req.params.id, req.userId]
+            'UPDATE habits SET name = ?, target = ?, current = ?, unit = ?, interval_hours = ?, start_date = ?, end_date = ?, times = ? WHERE id = ? AND user_id = ?',
+            [name, target, current, unit, cycleHours || 0, startDate || null, endDate || null, timesJson, req.params.id, req.userId]
         );
         res.status(200).json({ message: 'Updated' });
     } catch (err) {
@@ -1498,10 +1565,10 @@ app.put('/api/habits/:id', authMiddleware, async (req, res) => {
     }
 });
 
-// GET Habit Logs
+// GET Habit Logs (includes time_slot)
 app.get('/api/habits/logs', authMiddleware, async (req, res) => {
     try {
-        const [logs] = await pool.query('SELECT habit_id, DATE_FORMAT(completed_date, "%Y-%m-%d") as dateStr FROM habit_logs WHERE user_id = ?', [req.userId]);
+        const [logs] = await pool.query('SELECT habit_id, DATE_FORMAT(completed_date, "%Y-%m-%d") as dateStr, time_slot FROM habit_logs WHERE user_id = ?', [req.userId]);
         res.status(200).json({ logs });
     } catch (err) {
         console.error(err);

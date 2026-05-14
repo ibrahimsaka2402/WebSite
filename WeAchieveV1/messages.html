@@ -448,10 +448,10 @@
           </div>
         </div>
         <div style="display:flex;gap:.45rem;" id="callBtns">
-          <button class="call-btn" onclick="startAudioCall()" title="Audio Call via Google Meet">
+          <button class="call-btn" onclick="startAudioCall()" title="Audio Call">
             📞 <span>Audio</span>
           </button>
-          <button class="call-btn video" onclick="startVideoCall()" title="Video Call via Google Meet">
+          <button class="call-btn video" onclick="startVideoCall()" title="Video Call">
             📹 <span>Video</span>
           </button>
         </div>
@@ -638,33 +638,38 @@
       if (!mediaRecorder || mediaRecorder.state === 'inactive') return;
       mediaRecorder.onstop = () => {
         const blob = new Blob(audioChunks, { type: 'audio/webm' });
-        const url = URL.createObjectURL(blob);
-        // Add voice bubble locally
-        if (!localMsgs[activeFriendId]) localMsgs[activeFriendId] = [];
-        const msgIndex = localMsgs[activeFriendId].length;
-        localMsgs[activeFriendId].push({ mine: true, voice: true, audioUrl: url });
-        renderMsgs();
 
         const formData = new FormData();
         formData.append('audio', blob, 'voice.webm');
         formData.append('receiverId', activeFriendId);
+
+        // Show uploading toast
+        showToast('🎙️ Ses yükleniyor...', 'info');
 
         fetch(API + '/messages/audio', { 
             method: 'POST', 
             headers: { Authorization: 'Bearer ' + getToken() }, 
             body: formData 
         })
-        .then(res => res.json())
+        .then(res => {
+            if (!res.ok) throw new Error('Upload failed');
+            return res.json();
+        })
         .then(data => {
             if(data.audioUrl) {
-                localMsgs[activeFriendId][msgIndex].audioUrl = data.audioUrl;
+                // Add voice bubble locally ONLY after successful upload
+                if (!localMsgs[activeFriendId]) localMsgs[activeFriendId] = [];
+                localMsgs[activeFriendId].push({ mine: true, voice: true, audioUrl: data.audioUrl });
+                renderMsgs();
+                showToast('🎤 Sesli mesaj gönderildi!');
             }
         })
-        .catch(console.error);
+        .catch(err => {
+            console.error(err);
+            showToast('❌ Ses gönderilemedi. Sunucu hatası.', 'error');
+        });
 
-        showToast('🎤 Voice message sent!');
-
-        // Reset recording UI (don't call cancelRecording — it calls stop() again)
+        // Reset recording UI
         clearInterval(recTimerInterval);
         document.getElementById('voiceBar').classList.remove('active');
         document.getElementById('normalInputRow').style.display = 'flex';

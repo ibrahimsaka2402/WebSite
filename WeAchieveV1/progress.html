@@ -304,10 +304,31 @@ function renderActivityCalendar() {
     
     try {
       const allHabits = JSON.parse(localStorage.getItem('wa_habits') || '[]');
-      const habitsLog = JSON.parse(localStorage.getItem(habitKey) || '[]');
+      const habitsLog = JSON.parse(localStorage.getItem(habitKey) || '{}');
+      const cellDate = new Date(year, month, day);
+      cellDate.setHours(0,0,0,0);
       allHabits.forEach(h => {
-        if (habitsLog.includes(h.name)) {
+        // Filter by date range
+        const start = h.start_date ? new Date(h.start_date + 'T00:00:00') : null;
+        const end = h.end_date ? new Date(h.end_date + 'T23:59:59') : null;
+        if (start && cellDate < start) return;
+        if (end && cellDate > end) return;
+
+        const slots = habitsLog['h_' + h.id] || [];
+        const times = h.times || [];
+        const hasTimes = times.length > 0;
+        let isDone = false;
+        let isPartial = false;
+        if (hasTimes) {
+          isDone = times.every(t => slots.includes(t));
+          isPartial = !isDone && slots.length > 0;
+        } else {
+          isDone = slots.includes('_all');
+        }
+        if (isDone) {
           completedItemsHtml += `<div class="cal-item habit" title="${h.name}">🔄 ${h.name}</div>`;
+        } else if (isPartial) {
+          completedItemsHtml += `<div class="cal-item habit" title="${h.name} (${slots.length}/${times.length})" style="opacity:.8;border-left-color:#f59e0b;">🔄 ${h.name} <span style="font-size:.55rem;color:#f59e0b;">${slots.length}/${times.length}</span></div>`;
         } else {
           completedItemsHtml += `<div class="cal-item habit pending" title="${h.name}">🔄 ${h.name}</div>`;
         }

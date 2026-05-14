@@ -1656,13 +1656,22 @@
         if (tr.ok) { const d = await tr.json(); todos = d.todos || todos; }
         if (hr.ok) {
           const d = await hr.json();
-          // Ensure habits list is never lost and cycleHours is mapped correctly
+          // Ensure habits list is never lost and new fields are mapped
           if (d.habits) {
-            const apiHabits = d.habits.map(h => ({
-              ...h,
-              done: !!h.done,
-              cycleHours: h.cycle_hours || h.cycleHours || 0
-            }));
+            const apiHabits = d.habits.map(h => {
+              let parsedTimes = [];
+              if (h.times) {
+                parsedTimes = typeof h.times === 'string' ? JSON.parse(h.times) : h.times;
+              }
+              return {
+                ...h,
+                done: !!h.done,
+                cycleHours: h.cycle_hours || h.cycleHours || h.interval_hours || 0,
+                start_date: h.start_date || null,
+                end_date: h.end_date || null,
+                times: parsedTimes
+              };
+            });
             // Merge with any locally-saved habits (e.g. from AI plan before backend sync)
             const localHabits = JSON.parse(localStorage.getItem('wa_habits') || '[]');
             const localOnly = localHabits.filter(lh =>
@@ -1891,18 +1900,65 @@
       }
     }
 
-    // ── Habits (with unit) ──
+    // ── Habits (with date range + time slots) ──
+    function isHabitActiveToday(h) {
+      const today = new Date(); today.setHours(0,0,0,0);
+      const start = h.start_date ? new Date(h.start_date + 'T00:00:00') : null;
+      const end = h.end_date ? new Date(h.end_date + 'T23:59:59') : null;
+      if (start && today < start) return false;
+      if (end && today > end) return false;
+      return true;
+    }
+
+    function formatTimeDisplay(t) {
+      const [hh, mm] = t.split(':');
+      const h = parseInt(hh); const ampm = h >= 12 ? 'PM' : 'AM';
+      const h12 = h % 12 || 12;
+      return h12 + ':' + mm + ' ' + ampm;
+    }
+
+    function getCompletedSlotsToday(habitId) {
+      const today = new Date();
+      const logKey = 'wa_habit_log_' + today.getFullYear() + '_' + (today.getMonth()+1) + '_' + today.getDate();
+      try {
+        const data = JSON.parse(localStorage.getItem(logKey) || '{}');
+        return data['h_' + habitId] || [];
+      } catch(e) { return []; }
+    }
+
     function renderHabits() {
       const el = document.getElementById('habitsList');
       if (!habits.length) { el.innerHTML = '<div class="empty-state">No habits yet</div>'; return; }
       const myId = getMyAchieverId();
       const coachHabits = getCoachItems('habits', myId);
-      const ownRows = habits.map(h => `
-    <div class="habit-item ${h.done ? 'done' : ''}">
-      <input type="checkbox" ${h.done ? 'checked' : ''} onchange="toggleHabit(${h.id})">
+      const activeHabits = habits.filter(h => isHabitActiveToday(h));
+
+      const ownRows = activeHabits.map(h => {
+        const times = h.times || [];
+        const completedSlots = getCompletedSlotsToday(h.id);
+        const hasTimes = times.length > 0;
+        const allDone = hasTimes ? times.every(t => completedSlots.includes(t)) : h.done;
+        const dateBadge = h.start_date ? `<span style="font-size:.58rem;color:#059669;background:#d1fae5;padding:.08rem .35rem;border-radius:99px;margin-left:.3rem;font-weight:600;">📅 ${h.start_date}${h.end_date ? ' → ' + h.end_date : ' → ∞'}</span>` : '';
+
+        let timeSlotsHtml = '';
+        if (hasTimes) {
+          timeSlotsHtml = `<div style="margin-left:1.6rem;margin-top:.2rem;margin-bottom:.3rem;">
+            ${times.map(t => {
+              const isDone = completedSlots.includes(t);
+              return `<label style="display:inline-flex;align-items:center;gap:.3rem;margin-right:.7rem;margin-bottom:.2rem;cursor:pointer;font-size:.75rem;font-family:var(--font);">
+                <input type="checkbox" ${isDone ? 'checked' : ''} onchange="toggleHabitSlot(${h.id},'${t}')" style="accent-color:#6366f1;width:13px;height:13px;">
+                <span style="color:${isDone ? 'var(--text-light)' : 'var(--text)'};${isDone ? 'text-decoration:line-through;' : ''}font-weight:600;">🕐 ${formatTimeDisplay(t)}</span>
+              </label>`;
+            }).join('')}
+            <span style="font-size:.6rem;color:var(--text-muted);margin-left:.3rem;">${completedSlots.length}/${times.length} done</span>
+          </div>`;
+        }
+
+        return `
+    <div class="habit-item ${allDone ? 'done' : ''}">
+      ${!hasTimes ? `<input type="checkbox" ${allDone ? 'checked' : ''} onchange="toggleHabit(${h.id})">` : '<div style="width:15px;"></div>'}
       <span class="habit-lbl" style="flex:1;">
-        ${h.name}
-        ${h.cycleHours ? `<span style="font-size:.62rem; color:#6366f1; background:#ede9fe; padding:.1rem .4rem; border-radius:99px; margin-left:.4rem; font-weight:700;">Every ${h.cycleHours}h</span>` : ''}
+        ${h.name} ${dateBadge}
       </span>
       ${h.target ? `<span class="habit-prog">${h.current}/${h.target}${h.unit ? ` <span class="unit-tag">${h.unit}</span>` : ''}</span>` : (h.unit ? `<span class="unit-tag">${h.unit}</span>` : '')} 
       <div class="item-actions">
@@ -1910,7 +1966,9 @@
         <button class="action-btn" onclick="removeItem('habit',${h.id})">🗑️</button>
       </div>
     </div>
-    ${h.coach_comment ? `<div style="font-size:.72rem;color:#6366f1;background:#e0e7ff;padding:.2rem .4rem;border-radius:6px;margin-left:1.8rem;margin-top:-.4rem;margin-bottom:.5rem;display:inline-block;"><strong style="font-family:var(--font);">Coach:</strong> ${h.coach_comment}</div>` : ''}`).join('');
+    ${timeSlotsHtml}
+    ${h.coach_comment ? `<div style="font-size:.72rem;color:#6366f1;background:#e0e7ff;padding:.2rem .4rem;border-radius:6px;margin-left:1.8rem;margin-top:-.4rem;margin-bottom:.5rem;display:inline-block;"><strong style="font-family:var(--font);">Coach:</strong> ${h.coach_comment}</div>` : ''}`;
+      }).join('');
       const coachRows = coachHabits.map(h => `
     <div class="habit-item">
       <input type="checkbox" disabled style="width:15px;height:15px;cursor:not-allowed;flex-shrink:0;accent-color:#6366f1;">
@@ -1921,6 +1979,47 @@
     </div>`).join('');
       el.innerHTML = (ownRows + coachRows) || '<div class="empty-state">No habits yet</div>';
     }
+
+    function saveSlotToLocalLog(habitId, timeSlot, isDone) {
+      const today = new Date();
+      const logKey = 'wa_habit_log_' + today.getFullYear() + '_' + (today.getMonth()+1) + '_' + today.getDate();
+      let data = {};
+      try { data = JSON.parse(localStorage.getItem(logKey) || '{}'); } catch(e) {}
+      const key = 'h_' + habitId;
+      if (!data[key]) data[key] = [];
+      if (isDone) {
+        if (!data[key].includes(timeSlot)) data[key].push(timeSlot);
+      } else {
+        data[key] = data[key].filter(s => s !== timeSlot);
+      }
+      localStorage.setItem(logKey, JSON.stringify(data));
+    }
+
+    function toggleHabitSlot(id, timeSlot) {
+      const h = habits.find(x => x.id === id); if (!h) return;
+      const completedSlots = getCompletedSlotsToday(id);
+      const wasDone = completedSlots.includes(timeSlot);
+      saveSlotToLocalLog(id, timeSlot, !wasDone);
+
+      // Check if all slots now done
+      const times = h.times || [];
+      const newCompleted = getCompletedSlotsToday(id);
+      const allDone = times.length > 0 && times.every(t => newCompleted.includes(t));
+      const wasPrevAllDone = h.done;
+      h.done = allDone;
+
+      if (!wasDone) { addPoints(2); todayPts += 2; celebrate(); }
+      else { addPoints(-2); todayPts = Math.max(0, todayPts - 2); }
+
+      fetch(API + '/habits/' + id + '/toggle', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() },
+        body: JSON.stringify({ timeSlot })
+      }).catch(() => { });
+      localStorage.setItem('wa_habits', JSON.stringify(habits));
+      renderHabits(); checkStreakAuto();
+    }
+
     function toggleHabit(id) {
       const h = habits.find(x => x.id === id); if (!h) return;
       h.done = !h.done;
@@ -1928,18 +2027,19 @@
       // Log habit completion for the progress calendar
       const today = new Date();
       const logKey = 'wa_habit_log_' + today.getFullYear() + '_' + (today.getMonth() + 1) + '_' + today.getDate();
-      let dailyLog = [];
-      try { dailyLog = JSON.parse(localStorage.getItem(logKey) || '[]'); } catch (e) { }
+      let dailyLog = {};
+      try { dailyLog = JSON.parse(localStorage.getItem(logKey) || '{}'); } catch (e) { }
       if (h.done) {
-        if (!dailyLog.includes(h.name)) dailyLog.push(h.name);
+        dailyLog['h_' + id] = ['_all'];
       } else {
-        dailyLog = dailyLog.filter(name => name !== h.name);
+        delete dailyLog['h_' + id];
       }
       localStorage.setItem(logKey, JSON.stringify(dailyLog));
 
       if (h.done) { addPoints(2); todayPts += 2; celebrate(); }
       else { addPoints(-2); todayPts = Math.max(0, todayPts - 2); }
-      fetch(API + '/habits/' + id + '/toggle', { method: 'PATCH', headers: { 'Authorization': 'Bearer ' + getToken() } }).catch(() => { });
+      fetch(API + '/habits/' + id + '/toggle', { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() } }).catch(() => { });
+      localStorage.setItem('wa_habits', JSON.stringify(habits));
       renderHabits(); checkStreakAuto();
     }
 
@@ -2082,7 +2182,28 @@
       } else if (type === 'habit') {
         const existingUnit = existing?.unit || '';
         const isCustom = existingUnit && !UNITS.slice(0, -1).includes(existingUnit);
+        const existingTimes = existing?.times || [];
+        const todayStr = new Date().toISOString().split('T')[0];
+        const existingStart = existing?.start_date || existing?.startDate || todayStr;
+        const existingEnd = existing?.end_date || existing?.endDate || '';
         extras = `
+      <div class="form-group"><label>📅 Start Date</label>
+        <input type="date" id="modalStartDate" value="${existingStart}" required>
+      </div>
+      <div class="form-group"><label>📅 End Date <span style="font-size:.65rem;color:var(--text-muted);">(leave empty = ongoing)</span></label>
+        <input type="date" id="modalEndDate" value="${existingEnd}">
+      </div>
+      <div class="form-group">
+        <label>🕐 Daily Times <span style="font-size:.65rem;color:var(--text-muted);">(when to complete)</span></label>
+        <div id="modalTimesContainer">
+          ${existingTimes.length ? existingTimes.map((t, i) => `
+            <div class="habit-time-row" style="display:flex;align-items:center;gap:.4rem;margin-bottom:.35rem;">
+              <input type="time" class="habitTimeInput" value="${t}" style="flex:1;">
+              <button type="button" onclick="this.parentElement.remove()" style="background:#fee2e2;color:#dc2626;border:none;border-radius:6px;padding:.2rem .5rem;cursor:pointer;font-size:.75rem;">✕</button>
+            </div>`).join('') : ''}
+        </div>
+        <button type="button" onclick="addHabitTimeSlot()" style="margin-top:.3rem;background:var(--accent-light);color:var(--accent-dark);border:1px solid var(--accent);border-radius:6px;padding:.25rem .6rem;cursor:pointer;font-size:.72rem;font-weight:600;">＋ Add Time</button>
+      </div>
       <div class="form-group"><label>Unit (optional)</label>
         <select id="modalUnit" onchange="toggleCustomUnit(this)">
           <option value="">No unit</option>
@@ -2096,10 +2217,6 @@
       </div>
       <div class="form-group"><label>Current Progress</label>
         <input type="number" id="modalCurrent" min="0" value="${existing?.current || 0}">
-      </div>
-      <div class="form-group"><label>Reminder Cycle (Hours, optional)</label>
-        <input type="number" id="modalCycle" min="1" value="${existing?.cycleHours || ''}" placeholder="e.g. 6">
-        <p style="font-size:.65rem;color:var(--text-muted);margin-top:.2rem;">We will remind you every X hours if not completed.</p>
       </div>`;
       } else {
         const curMonth = existing ? (existing._month !== undefined ? existing._month : currentMonthIdx()) : currentMonthIdx();
@@ -2125,6 +2242,24 @@
     function toggleCustomUnit(sel) {
       const custom = document.getElementById('modalUnitCustom');
       if (custom) custom.style.display = sel.value === 'other' ? 'block' : 'none';
+    }
+
+    function addHabitTimeSlot() {
+      const container = document.getElementById('modalTimesContainer');
+      if (!container) return;
+      const row = document.createElement('div');
+      row.className = 'habit-time-row';
+      row.style.cssText = 'display:flex;align-items:center;gap:.4rem;margin-bottom:.35rem;';
+      row.innerHTML = `<input type="time" class="habitTimeInput" style="flex:1;">
+        <button type="button" onclick="this.parentElement.remove()" style="background:#fee2e2;color:#dc2626;border:none;border-radius:6px;padding:.2rem .5rem;cursor:pointer;font-size:.75rem;">✕</button>`;
+      container.appendChild(row);
+    }
+
+    function getModalTimes() {
+      const inputs = document.querySelectorAll('#modalTimesContainer .habitTimeInput');
+      const times = [];
+      inputs.forEach(inp => { if (inp.value) times.push(inp.value); });
+      return times;
     }
 
     function closeModal() { document.getElementById('modal').classList.remove('open'); editingId = null; }
@@ -2156,14 +2291,18 @@
         }
         const target = parseInt(document.getElementById('modalTarget') ? document.getElementById('modalTarget').value : 0) || 0;
         const current = parseInt(document.getElementById('modalCurrent') ? document.getElementById('modalCurrent').value : 0) || 0;
-        const cycleHours = parseInt(document.getElementById('modalCycle') ? document.getElementById('modalCycle').value : 0) || 0;
+        const startDate = document.getElementById('modalStartDate') ? document.getElementById('modalStartDate').value : '';
+        const endDate = document.getElementById('modalEndDate') ? document.getElementById('modalEndDate').value : '';
+        const times = getModalTimes();
         if (editingId) {
           const h = habits.find(x => x.id === editingId);
-          if (h) { h.name = name; h.target = target; h.current = current; h.unit = unit; h.cycleHours = cycleHours; }
-          fetch(API + '/habits/' + editingId, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() }, body: JSON.stringify({ name, target, current, unit, cycleHours }) }).catch(() => { });
+          if (h) { h.name = name; h.target = target; h.current = current; h.unit = unit; h.start_date = startDate; h.end_date = endDate; h.times = times; }
+          fetch(API + '/habits/' + editingId, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() }, body: JSON.stringify({ name, target, current, unit, startDate, endDate, times }) }).catch(() => { });
         } else {
-          habits.push({ id: nextId++, name, target, current, unit, done: false, cycleHours, lastNotified: Date.now() });
-          fetch(API + '/habits', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() }, body: JSON.stringify({ name, target, current, unit, cycleHours }) }).catch(() => { });
+          const newH = { id: nextId++, name, target, current, unit, done: false, start_date: startDate, end_date: endDate, times, completedSlots: [] };
+          habits.push(newH);
+          fetch(API + '/habits', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken() }, body: JSON.stringify({ name, target, current, unit, startDate, endDate, times }) })
+            .then(r => r.json()).then(d => { if (d.id) { newH.id = d.id; } localStorage.setItem('wa_habits', JSON.stringify(habits)); }).catch(() => { });
         }
         localStorage.setItem('wa_habits', JSON.stringify(habits));
         renderHabits();
@@ -2536,13 +2675,18 @@
 
       // 2. Habit Reminders
       habits.forEach(h => {
-        if (!h.done && h.cycleHours > 0) {
-          const last = h.lastNotified || (Date.now() - (h.cycleHours * 3600000));
-          if (Date.now() - last >= (h.cycleHours * 3600000)) {
-            sendBrowserNotification("Habit Reminder 🔄", `Don't forget: ${h.name}`);
-            h.lastNotified = Date.now();
-            localStorage.setItem('wa_habits', JSON.stringify(habits));
-          }
+        const times = h.times || [];
+        if (times.length > 0) {
+          const completedSlots = getCompletedSlotsToday(h.id);
+          times.forEach(t => {
+            const uniqueId = `habit_${h.id}_${todayDateStr}_${t}`;
+            // Compare hours and minutes strictly to trigger exactly when the time hits
+            if (!completedSlots.includes(t) && t === nowStr && !notifiedItemsToday.includes(uniqueId)) {
+              sendBrowserNotification("Habit Reminder 🔄", `Time to: ${h.name} (${t})`);
+              notifiedItemsToday.push(uniqueId);
+              localStorage.setItem('wa_notified_list', JSON.stringify(notifiedItemsToday));
+            }
+          });
         }
       });
     }, 30000); // Check every 30s
