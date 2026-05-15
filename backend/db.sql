@@ -42,7 +42,10 @@
         id INT AUTO_INCREMENT PRIMARY KEY,
         sender_id INT NOT NULL,
         receiver_id INT NOT NULL,
-        text TEXT NOT NULL,
+        type VARCHAR(20) DEFAULT 'text',
+        text TEXT,
+        audio_url VARCHAR(500) NULL,
+        is_read TINYINT(1) DEFAULT 0,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE,
         FOREIGN KEY (receiver_id) REFERENCES users(id) ON DELETE CASCADE

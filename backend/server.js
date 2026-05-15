@@ -53,7 +53,8 @@ const storage = multer.diskStorage({
 const upload = multer({ storage: storage });
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ limit: '50mb', extended: true }));
 app.use(express.static(path.join(__dirname, '../WeAchieveV1')));
 app.use('/uploads', express.static(uploadDir));
 
@@ -2005,35 +2006,59 @@ app.post('/api/ai/chat', authMiddleware, async (req, res) => {
         if (!messages || !Array.isArray(messages)) {
             return res.status(400).json({ message: 'messages array is required' });
         }
-        console.log(`AI request from user ${req.userId}, ai ready: ${!!ai}`);
+        console.log(`AI request from user ${req.userId}`);
 
-        if (ai) {
+        const apiKey = process.env.GEMINI_API_KEY;
+
+        // Grok API Integration (xAI)
+        if (apiKey && apiKey.startsWith('xai-')) {
+            const grokMessages = [];
+            if (system) grokMessages.push({ role: 'system', content: system });
+            grokMessages.push(...messages.map(m => ({
+                role: m.role,
+                content: m.content
+            })));
+
+            try {
+                const response = await fetch('https://api.x.ai/v1/chat/completions', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+                    body: JSON.stringify({ model: 'grok-2-latest', messages: grokMessages })
+                });
+                const data = await response.json();
+                if (data.error) throw new Error(data.error.message || 'Grok API Error');
+                
+                const text = data.choices[0].message.content || '';
+                console.log(`AI (Grok) responded: ${text.length} chars`);
+                return res.json({ content: [{ type: 'text', text }] });
+            } catch (err) {
+                console.error('Grok fallback error:', err.message);
+                throw err;
+            }
+        }
+
+        // Default Gemini Integration
+        if (ai && apiKey && !apiKey.startsWith('xai-')) {
             const contents = messages.map(msg => ({
                 role: msg.role === 'assistant' ? 'model' : 'user',
                 parts: [{ text: msg.content }]
             }));
 
             try {
-                // Try gemini-2.0-flash
                 const response = await ai.models.generateContent({
                     model: 'gemini-2.0-flash',
                     contents,
-                    config: {
-                        systemInstruction: system || 'You are a helpful assistant.'
-                    }
+                    config: { systemInstruction: system || 'You are a helpful assistant.' }
                 });
                 const text = response.text || '';
                 console.log(`AI (flash 2.0) responded: ${text.length} chars`);
                 return res.json({ content: [{ type: 'text', text }] });
             } catch (err) {
                 console.warn('Flash 2.0 failed, trying Pro fallback...', err.message);
-                // Fallback to gemini-1.5-pro
                 const response = await ai.models.generateContent({
                     model: 'gemini-1.5-pro',
                     contents,
-                    config: {
-                        systemInstruction: system || 'You are a helpful assistant.'
-                    }
+                    config: { systemInstruction: system || 'You are a helpful assistant.' }
                 });
                 const text = response.text || '';
                 console.log(`AI (pro) responded: ${text.length} chars`);
