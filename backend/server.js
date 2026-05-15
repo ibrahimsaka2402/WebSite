@@ -2037,8 +2037,35 @@ app.post('/api/ai/chat', authMiddleware, async (req, res) => {
             }
         }
 
+        // Groq API Integration (LPU)
+        if (apiKey && apiKey.startsWith('gsk_')) {
+            const groqMessages = [];
+            if (system) groqMessages.push({ role: 'system', content: system });
+            groqMessages.push(...messages.map(m => ({
+                role: m.role,
+                content: m.content
+            })));
+
+            try {
+                const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+                    body: JSON.stringify({ model: 'llama-3.3-70b-versatile', messages: groqMessages })
+                });
+                const data = await response.json();
+                if (data.error) throw new Error(data.error.message || 'Groq API Error');
+                
+                const text = data.choices[0].message.content || '';
+                console.log(`AI (Groq) responded: ${text.length} chars`);
+                return res.json({ content: [{ type: 'text', text }] });
+            } catch (err) {
+                console.error('Groq fallback error:', err.message);
+                throw err;
+            }
+        }
+
         // Default Gemini Integration
-        if (ai && apiKey && !apiKey.startsWith('xai-')) {
+        if (ai && apiKey && !apiKey.startsWith('xai-') && !apiKey.startsWith('gsk_')) {
             const contents = messages.map(msg => ({
                 role: msg.role === 'assistant' ? 'model' : 'user',
                 parts: [{ text: msg.content }]
