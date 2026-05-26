@@ -7,7 +7,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { OAuth2Client } = require('google-auth-library');
 
-const GOOGLE_CLIENT_ID = '1022427267818-8cif5fgv8it5f4esg5bm6dll8las0bek.apps.googleusercontent.com';
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '1022427267818-8cif5fgv8it5f4esg5bm6dll8las0bek.apps.googleusercontent.com';
 const googleClient = new OAuth2Client(GOOGLE_CLIENT_ID);
 
 // ── Gemini AI initialized at startup ──
@@ -58,7 +58,7 @@ app.use(express.urlencoded({ limit: '50mb', extended: true }));
 app.use(express.static(path.join(__dirname, '../WeAchieveV1')));
 app.use('/uploads', express.static(uploadDir));
 
-const PORT = 5000;
+const PORT = process.env.PORT || 5000;
 const JWT_SECRET = process.env.JWT_SECRET || 'super_secret_weachieve_key_123';
 
 // MySQL Connection Pool
@@ -835,7 +835,7 @@ app.post('/api/messages/audio', authMiddleware, upload.single('audio'), async (r
 
         const audioUrl = '/uploads/' + req.file.filename;
 
-        const [result] = await pool.query('INSERT INTO messages (sender_id, receiver_id, type, audio_url) VALUES (?,?,?,?)', [req.userId, receiverId, 'audio', audioUrl]);
+        const [result] = await pool.query('INSERT INTO messages (sender_id, receiver_id, type, audio_url, text) VALUES (?,?,?,?,?)', [req.userId, receiverId, 'audio', audioUrl, '']);
 
         const msgObj = { id: result.insertId, sender_id: req.userId, receiver_id: receiverId, type: 'audio', audioUrl: audioUrl, created_at: new Date() };
 
