@@ -1,6 +1,6 @@
     -- Veritabanı oluşturma (Eğer yoksa)
     CREATE DATABASE IF NOT EXISTS weachieve_db;
-    USE weachieve_db;
+    USE weachieve_db;git pull origin main
 
     -- Kullanıcılar tablosunu oluştur
     CREATE TABLE IF NOT EXISTS users (

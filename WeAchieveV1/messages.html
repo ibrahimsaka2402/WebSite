@@ -644,7 +644,7 @@
         formData.append('receiverId', activeFriendId);
 
         // Show uploading toast
-        showToast('🎙️ Ses yükleniyor...', 'info');
+        showToast('🎙️ Uploading audio...', 'info');
 
         fetch(API + '/messages/audio', { 
             method: 'POST', 
@@ -661,12 +661,12 @@
                 if (!localMsgs[activeFriendId]) localMsgs[activeFriendId] = [];
                 localMsgs[activeFriendId].push({ mine: true, voice: true, audioUrl: data.audioUrl });
                 renderMsgs();
-                showToast('🎤 Sesli mesaj gönderildi!');
+                showToast('🎤 Voice message sent!');
             }
         })
         .catch(err => {
             console.error(err);
-            showToast('❌ Ses gönderilemedi. Sunucu hatası.', 'error');
+            showToast('❌ Failed to send audio. Server error.', 'error');
         });
 
         // Reset recording UI
@@ -904,7 +904,7 @@
         document.getElementById('localVideo').srcObject = localStream;
         return true;
       } catch (err) {
-        showToast('Kamera veya Mikrofon izni reddedildi.', 'error');
+        showToast('Camera or Microphone permission denied.', 'error');
         return false;
       }
     }
@@ -930,19 +930,19 @@
       
       peerConnection.onconnectionstatechange = () => {
          if (peerConnection.connectionState === 'connected') {
-            document.getElementById('callStatusText').textContent = currentCallType === 'video' ? '' : 'Bağlandı 📞';
+            document.getElementById('callStatusText').textContent = currentCallType === 'video' ? '' : 'Connected 📞';
          }
          if (peerConnection.connectionState === 'disconnected' || peerConnection.connectionState === 'failed') {
             hideCallOverlay();
-            showToast('Bağlantı koptu.', 'error');
+            showToast('Connection lost.', 'error');
          }
       };
     }
 
     async function startAudioCall() {
       const friend = friends.find(f => f.id === activeFriendId);
-      if (!friend) { showToast('Arama başlatmak için bir kişi seçin.', 'error'); return; }
-      if (!friend.online) { showToast('Kullanıcı çevrimdışı, arama yapılamaz.', 'error'); return; }
+      if (!friend) { showToast('Select a person to start a call.', 'error'); return; }
+      if (!friend.online) { showToast('User is offline, cannot call.', 'error'); return; }
       
       callPeerId = activeFriendId;
       currentCallType = 'audio';
@@ -951,7 +951,7 @@
       const success = await initLocalStream('audio');
       if (!success) return;
 
-      showCallOverlay(friend.name + ' Aranıyor...', 'audio', false);
+      showCallOverlay(friend.name + ' Calling...', 'audio', false);
       createPeerConnection();
 
       const offer = await peerConnection.createOffer();
@@ -962,14 +962,14 @@
         caller: getUser().id, 
         offer: offer, 
         type: 'audio', 
-        callerName: getUser().name || getUser().firstName || 'Kullanıcı' 
+        callerName: getUser().name || getUser().firstName || 'User' 
       });
     }
 
     async function startVideoCall() {
       const friend = friends.find(f => f.id === activeFriendId);
-      if (!friend) { showToast('Arama başlatmak için bir kişi seçin.', 'error'); return; }
-      if (!friend.online) { showToast('Kullanıcı çevrimdışı, arama yapılamaz.', 'error'); return; }
+      if (!friend) { showToast('Select a person to start a call.', 'error'); return; }
+      if (!friend.online) { showToast('User is offline, cannot call.', 'error'); return; }
       
       callPeerId = activeFriendId;
       currentCallType = 'video';
@@ -978,7 +978,7 @@
       const success = await initLocalStream('video');
       if (!success) return;
 
-      showCallOverlay(friend.name + ' Aranıyor...', 'video', false);
+      showCallOverlay(friend.name + ' Calling...', 'video', false);
       createPeerConnection();
 
       const offer = await peerConnection.createOffer();
@@ -989,7 +989,7 @@
         caller: getUser().id, 
         offer: offer, 
         type: 'video', 
-        callerName: getUser().name || getUser().firstName || 'Kullanıcı' 
+        callerName: getUser().name || getUser().firstName || 'User' 
       });
     }
 
@@ -1001,7 +1001,7 @@
          return;
       }
       
-      showCallOverlay('Bağlanıyor...', currentCallType, false);
+      showCallOverlay('Connecting...', currentCallType, false);
       createPeerConnection();
       
       await peerConnection.setRemoteDescription(window.pendingOffer);
@@ -1031,7 +1031,7 @@
         currentCallType = data.type;
         isCaller = false;
         window.pendingOffer = data.offer;
-        showCallOverlay(data.callerName + ' Arıyor...', data.type, true);
+        showCallOverlay(data.callerName + ' is calling...', data.type, true);
       });
 
       globalSocket.on('webrtc_answer', async (data) => {
@@ -1045,12 +1045,12 @@
       });
 
       globalSocket.on('webrtc_call_rejected', () => {
-        showToast('Arama reddedildi.', 'error');
+        showToast('Call rejected.', 'error');
         hideCallOverlay();
       });
 
       globalSocket.on('webrtc_call_ended', () => {
-        showToast('Karşı taraf aramayı sonlandırdı.');
+        showToast('The other party ended the call.');
         hideCallOverlay();
       });
     }

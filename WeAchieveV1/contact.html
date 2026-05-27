@@ -102,11 +102,11 @@ async function sendMessage(){
     });
     if(!res.ok) {
       const errData = await res.json().catch(()=>({}));
-      throw new Error(errData.message || 'Mesaj gönderilirken bir hata oluştu.');
+      throw new Error(errData.message || 'An error occurred while sending the message.');
     }
     showToast('✅ Message sent successfully! We will get back to you soon.');
   } catch(e) {
-    showToast('❌ Hata: ' + e.message, 'error');
+    showToast('❌ Error: ' + e.message, 'error');
   }
   ['c-fname','c-lname','c-email','c-phone','c-msg'].forEach(id=>document.getElementById(id).value='');
   btn.disabled=false;btn.textContent='Send Message';

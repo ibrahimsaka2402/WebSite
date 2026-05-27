@@ -1554,12 +1554,12 @@
   <div class="modal-overlay" id="findCoachModal" onclick="if(event.target===this)closeFindCoachModal()">
     <div class="coach-popup" style="width:500px;max-width:96vw;">
       <button class="close-x" onclick="closeFindCoachModal()">✕</button>
-      <h3 style="font-family:var(--font);font-size:1rem;font-weight:700;margin-bottom:.8rem;">🔍 Koç Bul</h3>
-      <p style="font-size:.8rem;color:var(--text-muted);margin-bottom:.8rem;">Aşağıdaki koçlardan birine istek gönderin.
-        Kabul ederlerse koçunuz olur.</p>
+      <h3 style="font-family:var(--font);font-size:1rem;font-weight:700;margin-bottom:.8rem;">🔍 Find a Coach</h3>
+      <p style="font-size:.8rem;color:var(--text-muted);margin-bottom:.8rem;">Send a request to one of the coaches below.
+        If they accept, they will become your coach.</p>
       <div id="coachSearchList" style="max-height:360px;overflow-y:auto;"></div>
       <div style="margin-top:.8rem;text-align:right;">
-        <button class="btn btn-outline btn-sm" onclick="closeFindCoachModal()">Kapat</button>
+        <button class="btn btn-outline btn-sm" onclick="closeFindCoachModal()">Close</button>
       </div>
     </div>
   </div>
@@ -2410,8 +2410,8 @@
       if (!myCoach) {
         wrap.innerHTML = `
           <div style="text-align:center;padding:.75rem 0;">
-            <div style="font-size:.8rem;color:var(--text-muted);margin-bottom:.6rem;">Henüz bir koçunuz yok.</div>
-            <button class="btn btn-dark btn-sm" onclick="openFindCoachModal()">🔍 Koç Bul</button>
+            <div style="font-size:.8rem;color:var(--text-muted);margin-bottom:.6rem;">You do not have a coach yet.</div>
+            <button class="btn btn-dark btn-sm" onclick="openFindCoachModal()">🔍 Find a Coach</button>
           </div>`;
         return;
       }
@@ -2453,7 +2453,7 @@
     let allCoaches = [];
     async function openFindCoachModal() {
       document.getElementById('findCoachModal').classList.add('open');
-      document.getElementById('coachSearchList').innerHTML = '<div style="text-align:center;padding:1rem;color:var(--text-muted);font-size:.85rem;">Yükleniyor...</div>';
+      document.getElementById('coachSearchList').innerHTML = '<div style="text-align:center;padding:1rem;color:var(--text-muted);font-size:.85rem;">Loading...</div>';
       try {
         const r = await fetch(API + '/users', { headers: { 'Authorization': 'Bearer ' + getToken() } });
         const data = await r.json();
@@ -2465,7 +2465,7 @@
         allCoaches = (data.users || []).filter(u => u.role === 'coach' || u.avatar === '👨‍🏫');
         renderCoachSearchList(allCoaches, friendIds);
       } catch (e) {
-        document.getElementById('coachSearchList').innerHTML = '<div style="text-align:center;padding:1rem;color:var(--text-muted);">Yüklenemedi</div>';
+        document.getElementById('coachSearchList').innerHTML = '<div style="text-align:center;padding:1rem;color:var(--text-muted);">Could not load</div>';
       }
     }
     function closeFindCoachModal() {
@@ -2477,7 +2477,7 @@
       const isPremium = u && u.isPremium;
 
       if (!coaches.length) {
-        list.innerHTML = '<div style="text-align:center;padding:1rem;color:var(--text-muted);font-size:.85rem;">Koç bulunamadı</div>';
+        list.innerHTML = '<div style="text-align:center;padding:1rem;color:var(--text-muted);font-size:.85rem;">No coaches found</div>';
         return;
       }
 
@@ -2492,10 +2492,10 @@
             </div>
           </div>
           ${isConnected
-            ? '<span style="font-size:.75rem;color:var(--text-muted);">Koçunuz ✅</span>'
+            ? '<span style="font-size:.75rem;color:var(--text-muted);">Your Coach ✅</span>'
             : `<div style="display:flex;gap:.3rem;">
-                 <button class="btn btn-dark btn-xs" onclick="sendCoachRequest(${c.id}, this)">🙋 İstek Gönder</button>
-                 <a class="btn btn-outline btn-xs" href="messages.html?new=${c.id}" style="text-decoration:none;">💬 Mesaj</a>
+                 <button class="btn btn-dark btn-xs" onclick="sendCoachRequest(${c.id}, this)">🙋 Send Request</button>
+                 <a class="btn btn-outline btn-xs" href="messages.html?new=${c.id}" style="text-decoration:none;">💬 Message</a>
                </div>`
           }
         </div>`;
@@ -2519,7 +2519,7 @@
     }
     async function sendCoachRequest(coachId, btn) {
       btn.disabled = true;
-      btn.textContent = 'Gönderiliyor...';
+      btn.textContent = 'Sending...';
       try {
         const r = await fetch(API + '/friends/request', {
           method: 'POST',
@@ -2528,14 +2528,14 @@
         });
         const d = await r.json();
         if (r.ok) {
-          btn.textContent = 'İstek Gönderildi ✅';
-          showToast('Koçluk isteği gönderildi! Kabul ederlerse burada görünecek.');
+          btn.textContent = 'Request Sent ✅';
+          showToast('Coaching request sent! If they accept, they will appear here.');
         } else {
-          btn.textContent = d.message || 'Hata';
+          btn.textContent = d.message || 'Error';
           btn.disabled = false;
         }
       } catch (e) {
-        btn.textContent = 'Hata';
+        btn.textContent = 'Error';
         btn.disabled = false;
       }
     }

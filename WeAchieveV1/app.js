@@ -79,7 +79,7 @@ function initGlobalSocket() {
 
   // Coach assigned a new task to this achiever — add it to their list instantly
   globalSocket.on('new_todo_assigned', (todo) => {
-    showToast('📋 Koçunuz size yeni bir görev atadı!');
+    showToast('📋 Your coach assigned you a new task!');
     if (typeof tasks !== 'undefined' && Array.isArray(tasks)) {
       tasks.unshift(todo);
       if (typeof renderTodos === 'function') renderTodos();
@@ -89,15 +89,15 @@ function initGlobalSocket() {
   // Real-time notification for overdue tasks
   globalSocket.on('todo_overdue', (data) => {
     const msg = data.persistent 
-        ? `⏰ Hatırlatma: "${data.name}" görevini hala yapmadınız!` 
-        : `⏰ Zamanı doldu: "${data.name}" görevini tamamlamayı unuttunuz!`;
+        ? `⏰ Reminder: You still haven't completed "${data.name}"!` 
+        : `⏰ Time's up: You forgot to complete "${data.name}"!`;
     showToast(msg, 'warning');
-    sendBrowserNotification('Görev Zamanı Geçti', msg);
+    sendBrowserNotification('Task Overdue', msg);
   });
 
   // A new coaching request arrived (for coaches)
   globalSocket.on('new_coach_request', () => {
-    showToast('🔔 Yeni bir coaching isteği var!');
+    showToast('🔔 You have a new coaching request!');
     if (typeof loadCoachRequests === 'function') loadCoachRequests();
   });
 
@@ -233,27 +233,27 @@ function urlBase64ToUint8Array(base64String) {
 
 async function subscribeToPushNotifications() {
   if (!('serviceWorker' in navigator)) {
-    console.warn('Tarayıcınız Service Worker desteklemiyor (Localhost veya HTTPS gerekli).');
+    console.warn('Your browser does not support Service Workers (Localhost or HTTPS required).');
     return false;
   }
   if (!('PushManager' in window)) {
-    console.warn('Tarayıcınız Push bildirimlerini desteklemiyor.');
+    console.warn('Your browser does not support Push notifications.');
     return false;
   }
 
   const permission = await Notification.requestPermission();
   if (permission === 'denied') {
-    console.warn('Bildirim izni engellendi! Lütfen tarayıcı ayarlarından (URL yanındaki kilit simgesi) izin verin.');
+    console.warn('Notification permission denied! Please enable it from your browser settings (lock icon next to the URL).');
     return false;
   } else if (permission !== 'granted') {
-    console.warn('Bildirim izni verilmedi.');
+    console.warn('Notification permission not granted.');
     return false;
   }
 
   try {
     const registration = await navigator.serviceWorker.ready;
     if (!registration) {
-      console.warn('Service Worker kaydı bulunamadı.');
+      console.warn('Service Worker registration not found.');
       return false;
     }
     
@@ -273,9 +273,9 @@ async function subscribeToPushNotifications() {
   } catch (err) {
     console.error('❌ Push notification subscription failed:', err);
     if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-      showToast('Push bildirimleri yerel ortamda (localhost) tarayıcı tarafından engellenebilir.', 'warning');
+      showToast('Push notifications may be blocked by the browser in local environment (localhost).', 'warning');
     } else {
-      console.warn('Abonelik hatası: ' + err.message);
+      console.warn('Subscription error: ' + err.message);
     }
     return false;
   }
