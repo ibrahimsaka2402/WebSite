@@ -2144,6 +2144,53 @@ app.patch('/api/goals/:id/progress', authMiddleware, async (req, res) => {
     } catch (err) { res.status(500).json({ message: 'Error' }); }
 });
 
+// ==========================================
+// COACH ENDPOINTS
+// ==========================================
+
+app.get('/api/coach/my-achievers', authMiddleware, async (req, res) => {
+    try {
+        const [frs] = await pool.query(`
+            SELECT u.id, u.first_name, u.last_name, u.role, u.points, u.avatar_url
+            FROM friends f
+            JOIN users u ON (u.id = CASE WHEN f.user1_id = ? THEN f.user2_id ELSE f.user1_id END)
+            WHERE (f.user1_id = ? OR f.user2_id = ?) AND u.role = 'achiever'
+        `, [req.userId, req.userId, req.userId]);
+        
+        res.status(200).json({ achievers: frs });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Error' });
+    }
+});
+
+app.get('/api/coach/notes/:achieverId', authMiddleware, async (req, res) => {
+    try {
+        const { achieverId } = req.params;
+        const { month, year } = req.query;
+        const [notes] = await pool.query('SELECT * FROM coach_notes WHERE coach_id = ? AND achiever_id = ? AND month = ? AND year = ?', [req.userId, achieverId, month, year]);
+        res.status(200).json({ note: notes.length > 0 ? notes[0] : null });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Error' });
+    }
+});
+
+app.post('/api/coach/notes', authMiddleware, async (req, res) => {
+    try {
+        const { achieverId, month, year, note } = req.body;
+        await pool.query(`
+            INSERT INTO coach_notes (coach_id, achiever_id, month, year, note)
+            VALUES (?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE note = ?
+        `, [req.userId, achieverId, month, year, note, note]);
+        res.status(200).json({ message: 'Note saved' });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Error' });
+    }
+});
+
 // Start Server
 server.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
