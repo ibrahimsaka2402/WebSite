@@ -1846,7 +1846,7 @@
       let coachRows = '';
       if (coachTasks.length) {
         coachRows += `<tr><td colspan="4" style="padding:.3rem 0 .15rem;">
-      <div class="coach-task-section-lbl"><span class="coach-task-badge">${coachTasks[0].coachAvatar} ${coachTasks[0].coachName}</span> Tasks from your coach</div>
+      <div class="coach-task-section-lbl"><span class="coach-task-badge"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;overflow:hidden;vertical-align:middle;">${renderAvatar(coachTasks[0].coachAvatar || '👨‍🏫', '100%')}</span> ${coachTasks[0].coachName}</span> Tasks from your coach</div>
     </td></tr>`;
         coachRows += coachTasks.map(t => `
       <tr class="${t.done ? 'done' : ''}">
@@ -1855,7 +1855,7 @@
             <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleCoachTask(${t.id})" style="accent-color:#6366f1;width:14px;height:14px;">
             <span class="${t.done ? 'task-name' : 'task-name'}" style="${t.done ? 'text-decoration:line-through;color:var(--text-light);' : ''}">
               ${t.name}
-              <span class="coach-task-badge">${t.coachAvatar} ${t.coachName}</span>
+              <span class="coach-task-badge"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;overflow:hidden;vertical-align:middle;">${renderAvatar(t.coachAvatar || '👨‍🏫', '100%')}</span> ${t.coachName}</span>
             </span>
           </label>
           ${t.comment ? `<div class="coach-task-comment">"${t.comment}"</div>` : ''}
@@ -2001,7 +2001,7 @@
     <div class="habit-item">
       <input type="checkbox" disabled style="width:15px;height:15px;cursor:not-allowed;flex-shrink:0;accent-color:#6366f1;">
       <span class="habit-lbl" style="flex:1;">${h.name}
-        <span style="display:inline-flex;align-items:center;gap:.2rem;background:linear-gradient(135deg,#ede9fe,#dbeafe);border:1px solid #c4b5fd;border-radius:99px;padding:.08rem .35rem;font-size:.6rem;font-weight:700;color:#5b21b6;font-family:var(--font);vertical-align:middle;margin-left:.25rem;">${h.coachAvatar || '👨‍🏫'} ${h.coachName || 'Coach'}</span>
+        <span style="display:inline-flex;align-items:center;gap:.2rem;background:linear-gradient(135deg,#ede9fe,#dbeafe);border:1px solid #c4b5fd;border-radius:99px;padding:.08rem .35rem;font-size:.6rem;font-weight:700;color:#5b21b6;font-family:var(--font);vertical-align:middle;margin-left:.25rem;"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;overflow:hidden;vertical-align:middle;">${renderAvatar(h.coachAvatar || '👨‍🏫', '100%')}</span> ${h.coachName || 'Coach'}</span>
       </span>
       ${h.target ? `<span class="habit-prog">0/${h.target}${h.unit ? ` <span class="unit-tag">${h.unit}</span>` : ''}</span>` : (h.unit ? `<span class="unit-tag">${h.unit}</span>` : '')}
     </div>`).join('');
@@ -2093,7 +2093,7 @@
       <input type="checkbox" ${g.done ? 'checked' : ''} onchange="toggleCoachGoal('${type}',${g.id})" style="accent-color:#6366f1;width:15px;height:15px;cursor:pointer;flex-shrink:0;">
       <span style="flex:1;${g.done ? 'text-decoration:line-through;color:var(--text-light);' : ''}">
         ${g.name}
-        <span style="display:inline-flex;align-items:center;gap:.2rem;background:linear-gradient(135deg,#ede9fe,#dbeafe);border:1px solid #c4b5fd;border-radius:99px;padding:.08rem .35rem;font-size:.6rem;font-weight:700;color:#5b21b6;font-family:var(--font);vertical-align:middle;margin-left:.25rem;">${g.coachAvatar || '👨‍🏫'} ${g.coachName || 'Coach'}</span>
+        <span style="display:inline-flex;align-items:center;gap:.2rem;background:linear-gradient(135deg,#ede9fe,#dbeafe);border:1px solid #c4b5fd;border-radius:99px;padding:.08rem .35rem;font-size:.6rem;font-weight:700;color:#5b21b6;font-family:var(--font);vertical-align:middle;margin-left:.25rem;"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;overflow:hidden;vertical-align:middle;">${renderAvatar(g.coachAvatar || '👨‍🏫', '100%')}</span> ${g.coachName || 'Coach'}</span>
       </span>
       ${g.comment ? `<span style="font-size:.68rem;color:var(--text-muted);font-style:italic;" title="${g.comment}">💬</span>` : ''}
     </div>`;
@@ -2418,7 +2418,7 @@
       wrap.innerHTML = `
     <div class="coach-mini-card" onclick="openCoachPopup()">
       <div class="coach-mini-header">
-        <div class="coach-mini-av">${myCoach.avatar || '👨‍🏫'}</div>
+        <div class="coach-mini-av" style="overflow:hidden;">${renderAvatar(myCoach.avatar, '100%')}</div>
         <div>
           <div class="coach-mini-name">${myCoach.name}</div>
           <div class="coach-mini-status">
@@ -2437,7 +2437,8 @@
     // ── Coach popup ──
     function openCoachPopup() {
       if (!myCoach) return;
-      document.getElementById('cpAvatar').textContent = myCoach.avatar || '👨‍🏫';
+      document.getElementById('cpAvatar').innerHTML = renderAvatar(myCoach.avatar, '100%');
+      document.getElementById('cpAvatar').style.overflow = 'hidden';
       document.getElementById('cpName').textContent = myCoach.name;
       document.getElementById('cpDot').className = 'dot ' + (myCoach.online ? 'dot-green' : 'dot-red');
       document.getElementById('cpStatusTxt').textContent = myCoach.online ? 'Online' : 'Offline';
@@ -2485,7 +2486,7 @@
         const isConnected = connectedIds && connectedIds.has(c.id);
         return `<div style="display:flex;align-items:center;justify-content:space-between;padding:.65rem;background:var(--surface);border-radius:8px;margin-bottom:.5rem;">
           <div style="display:flex;align-items:center;gap:.6rem;">
-            <div style="width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#1e3a5f,#374151);display:flex;align-items:center;justify-content:center;font-size:1.1rem;">${c.avatar || '👨‍🏫'}</div>
+            <div style="width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#1e3a5f,#374151);display:flex;align-items:center;justify-content:center;font-size:1.1rem;overflow:hidden;">${renderAvatar(c.avatar || '👨‍🏫', '100%')}</div>
             <div>
               <div style="font-weight:600;font-family:var(--font);font-size:.88rem;">${c.name}</div>
               <div style="font-size:.72rem;color:var(--text-muted);">${c.pts || 0} pts • ${c.online ? '🟢 Online' : '⚪ Offline'}</div>
