@@ -1735,8 +1735,8 @@ app.post('/api/coach/availability', authMiddleware, async (req, res) => {
     try {
         const u = req.userId;
         const { timezone, specialities, from, to, isPublished, coachName, coachAvatar } = req.body;
-        // Don't store base64 avatar in availability table - it's already in users.avatar_url
-        const avatarToStore = (coachAvatar && !String(coachAvatar).startsWith('data:')) ? coachAvatar : null;
+        // Don't store huge base64 avatar in availability table, it breaks DB insert. Rely on users.avatar_url.
+        const avatarToStore = null;
         // Delete old row for this coach, then insert fresh (avoids UNIQUE constraint issues)
         await pool.query('DELETE FROM coach_availability WHERE coach_id = ?', [u]);
         await pool.query(
