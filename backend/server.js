@@ -1733,20 +1733,19 @@ app.post('/api/coach/availability', authMiddleware, async (req, res) => {
     try {
         const u = req.userId;
         const { timezone, specialities, from, to, isPublished, coachName, coachAvatar } = req.body;
+        // Don't store base64 avatar in availability table - it's already in users.avatar_url
+        const avatarToStore = (coachAvatar && !String(coachAvatar).startsWith('data:')) ? coachAvatar : null;
+        // Delete old row for this coach, then insert fresh (avoids UNIQUE constraint issues)
+        await pool.query('DELETE FROM coach_availability WHERE coach_id = ?', [u]);
         await pool.query(
             `INSERT INTO coach_availability (coach_id, coach_name, coach_avatar, timezone, specialities, from_date, to_date, is_published, published_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())
-             ON DUPLICATE KEY UPDATE
-               coach_name=VALUES(coach_name), coach_avatar=VALUES(coach_avatar),
-               timezone=VALUES(timezone), specialities=VALUES(specialities),
-               from_date=VALUES(from_date), to_date=VALUES(to_date),
-               is_published=VALUES(is_published), published_at=IF(VALUES(is_published)=1, NOW(), published_at)`,
-            [u, coachName, coachAvatar, timezone, JSON.stringify(specialities), from, to, isPublished ? 1 : 0]
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
+            [u, coachName, avatarToStore, timezone, JSON.stringify(specialities), from, to, isPublished ? 1 : 0]
         );
         // Notify all connected users of new availability
         io.emit('coaches_updated');
         res.json({ message: isPublished ? 'Published' : 'Draft saved' });
-    } catch (err) { console.error(err); res.status(500).json({ message: 'Error' }); }
+    } catch (err) { console.error('POST /coach/availability error:', err); res.status(500).json({ message: 'Error', detail: err.message }); }
 });
 
 // DELETE (unpublish) availability
