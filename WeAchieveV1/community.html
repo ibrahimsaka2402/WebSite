@@ -742,7 +742,13 @@
           const d = await res.json();
           // Sort all users by points desc, take top 25
           // Coaches are excluded from the ranks — only achievers are listed
-          const allUsers = (d.users || []).filter(u => u.role !== 'coach').sort((a, b) => (b.pts||0) - (a.pts||0)).slice(0, 25);
+          const allUsers = (d.users || []).filter(u => u.role !== 'coach').sort((a, b) => {
+            const ptsDiff = (b.pts || 0) - (a.pts || 0);
+            if (ptsDiff !== 0) return ptsDiff;
+            const streakDiff = (b.streak || 0) - (a.streak || 0);
+            if (streakDiff !== 0) return streakDiff;
+            return (a.name || '').localeCompare(b.name || '');
+          }).slice(0, 25);
           // Tag current user as (You)
           const me = getUser();
           rankedFriends = allUsers.map(u => ({
