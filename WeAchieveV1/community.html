@@ -1057,11 +1057,15 @@
         try { reqArr = Array.isArray(c.requests) ? c.requests : []; } catch(e){}
         const accepted = reqArr.filter(r=>r.status==='accepted').length;
         const spotsLeft = 5 - accepted;
+        
+        let cName = c.coachName || 'Coach';
+        if (cName.length > 50 && cName.includes('data:image')) cName = 'Coach ' + c.coachId;
+        
         return `<div class="coach-card-item" onclick="openCoachDetail(${idx})" style="cursor:pointer;">
           <div class="coach-card-top">
             <div class="coach-av">${avatarHtml}</div>
             <div style="flex:1;">
-              <div class="coach-card-name">${c.coachName||'Coach'}</div>
+              <div class="coach-card-name">${cName}</div>
               <div class="coach-card-tz">🌍 ${(c.timezone||'').split(' ')[0]}</div>
             </div>
             <span style="font-size:.65rem;font-weight:700;padding:.1rem .4rem;border-radius:99px;background:${spotsLeft>0?'#dcfce7':'#fee2e2'};color:${spotsLeft>0?'#166534':'#991b1b'};font-family:var(--font);">${spotsLeft>0?spotsLeft+' spots':'Full'}</span>
