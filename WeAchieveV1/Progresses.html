@@ -213,13 +213,19 @@ let activeAchieverId = parseInt(urlParams.get('achieverId')) || null;
 async function loadProgressAchievers() {
   try {
     const data = await apiCall('GET', '/coach/my-achievers');
-    achievers = (data.achievers || []).map(a => ({
-      id: a.id,
-      name: a.first_name + ' ' + a.last_name,
-      avatar: a.avatar_url || '👤',
-      online: true,
-      pts: a.points || 0
-    }));
+    achievers = (data.achievers || []).map(a => {
+      let fullName = (a.first_name || '') + ' ' + (a.last_name || '');
+      if (fullName.length > 50 && fullName.includes('data:image')) {
+          fullName = 'Achiever ' + a.id;
+      }
+      return {
+        id: a.id,
+        name: fullName.trim(),
+        avatar: a.avatar_url || '👤',
+        online: true,
+        pts: a.points || 0
+      };
+    });
     if (!activeAchieverId && achievers.length) activeAchieverId = achievers[0].id;
     renderTabs();
     await loadAchieverBoard();

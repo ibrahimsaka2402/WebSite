@@ -15,10 +15,14 @@ function isLoggedIn()  { return !!getToken(); }
 // ── Avatar helper: renders consistent avatar HTML across all pages ──
 function renderAvatar(avatarVal, size) {
   size = size || '100%';
-  if (avatarVal && (avatarVal.startsWith('data:') || avatarVal.startsWith('http'))) {
+  if (!avatarVal) return '👤';
+  if (avatarVal.startsWith('data:') || avatarVal.startsWith('http')) {
     return `<img src="${avatarVal}" alt="Avatar" style="width:${size};height:${size};object-fit:cover;border-radius:50%;">`;
   }
-  return avatarVal || '👤';
+  if (avatarVal.length > 50) {
+    return `<img src="data:image/png;base64,${avatarVal}" alt="Avatar" style="width:${size};height:${size};object-fit:cover;border-radius:50%;">`;
+  }
+  return avatarVal;
 }
 
 // ── Global Socket.io Initialization ──
