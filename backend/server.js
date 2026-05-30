@@ -1704,9 +1704,10 @@ app.get('/api/coach/availability', authMiddleware, async (req, res) => {
                (SELECT COUNT(*) FROM coach_applications app WHERE app.coach_id = ca.coach_id AND app.status = 'accepted') as accepted_count
              FROM coach_availability ca
              JOIN users u ON ca.coach_id = u.id
-             WHERE ca.is_published = 1 AND ca.to_date >= CURDATE()
+             WHERE ca.is_published = 1
              ORDER BY ca.published_at DESC`
         );
+        console.log('[coach/availability] rows found:', rows.length);
         const coaches = rows.map(r => {
             let specialities = [];
             try { specialities = r.specialities ? (typeof r.specialities === 'string' ? JSON.parse(r.specialities) : r.specialities) : []; } catch(e){}
@@ -1724,8 +1725,9 @@ app.get('/api/coach/availability', authMiddleware, async (req, res) => {
                 publishedAt: r.published_at
             };
         });
+        console.log('[coach/availability] returning coaches:', coaches.map(c=>c.coachName));
         res.json({ coaches });
-    } catch (err) { console.error(err); res.status(500).json({ message: 'Error' }); }
+    } catch (err) { console.error('[coach/availability] ERROR:', err); res.status(500).json({ message: 'Error' }); }
 });
 
 // POST publish/update availability
