@@ -801,7 +801,7 @@ function renderProgressScroll(){
   const sorted=[...achievers].sort((a,b)=>(b.online?1:0)-(a.online?1:0));
   document.getElementById('achieversScroll').innerHTML=sorted.map(a=>`
     <div class="achiever-mini-card">
-      <div style="font-size:1.8rem;margin-bottom:.4rem;">${a.avatar}</div>
+      <div style="font-size:1.8rem;margin-bottom:.4rem;width:40px;height:40px;margin-left:auto;margin-right:auto;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:50%;">${renderAvatar(a.avatar)}</div>
       <div style="font-family:var(--font);font-weight:700;margin-bottom:.2rem;">${a.name}</div>
       <div><span class="dot ${a.online?'dot-green':'dot-red'}"></span> <span style="font-size:.75rem;color:var(--text-muted);">${a.online?'Online':'Offline'}</span></div>
       <div style="font-size:.85rem;font-weight:600;color:var(--gold);margin:.4rem 0;">${a.pts.toLocaleString()} pts</div>
@@ -1103,7 +1103,7 @@ async function openRequestsModal(){
           : '<span class="req-status-badge req-pending">⏳ Pending</span>';
         return `<div class="req-item">
           <div class="req-item-header">
-            <div class="req-av"><span>${r.avatar||'👤'}</span></div>
+            <div class="req-av" style="overflow:hidden;"><span>${renderAvatar(r.avatar||'👤')}</span></div>
             <div style="flex:1;"><div class="req-name">${r.name||'Achiever'}</div><div class="req-date">${new Date(r.sentAt||Date.now()).toLocaleDateString('en-GB')}</div></div>
             ${statusBadge}
           </div>

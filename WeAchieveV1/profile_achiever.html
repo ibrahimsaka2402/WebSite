@@ -1807,7 +1807,7 @@
     function getItemCmts(k) { try { return JSON.parse(localStorage.getItem('wa_item_comments_' + k) || '[]'); } catch { return []; } }
     function renderCmtThread(k) {
       const cmts = getItemCmts(k);
-      const thread = cmts.length ? `<div style="margin-top:.3rem;padding:.3rem .45rem;background:var(--surface);border-left:2.5px solid #a78bfa;border-radius:0 5px 5px 0;">${cmts.map(c => `<div style="font-size:.68rem;color:var(--text-muted);font-family:var(--font);font-weight:600;">${c.avatar} ${c.name} · ${c.time}</div><div style="font-size:.72rem;color:var(--text);margin:.03rem 0 .2rem;">${c.text}</div>`).join('')}</div>` : '';
+      const thread = cmts.length ? `<div style="margin-top:.3rem;padding:.3rem .45rem;background:var(--surface);border-left:2.5px solid #a78bfa;border-radius:0 5px 5px 0;">${cmts.map(c => `<div style="font-size:.68rem;color:var(--text-muted);font-family:var(--font);font-weight:600;"><span style="display:inline-block;width:14px;height:14px;vertical-align:middle;border-radius:50%;overflow:hidden;">${renderAvatar(c.avatar)}</span> ${c.name} · ${c.time}</div><div style="font-size:.72rem;color:var(--text);margin:.03rem 0 .2rem;">${c.text}</div>`).join('')}</div>` : '';
       return thread;
     }
 
