@@ -1707,18 +1707,23 @@ app.get('/api/coach/availability', authMiddleware, async (req, res) => {
              WHERE ca.is_published = 1 AND ca.to_date >= CURDATE()
              ORDER BY ca.published_at DESC`
         );
-        const coaches = rows.map(r => ({
-            coachId: r.coach_id,
-            coachName: r.coach_name || r.first_name + ' ' + r.last_name,
-            coachAvatar: r.coach_avatar || r.avatar_url || '👨‍🏫',
-            timezone: r.timezone,
-            specialities: r.specialities ? (typeof r.specialities === 'string' ? JSON.parse(r.specialities) : r.specialities) : [],
-            from: r.from_date,
-            to: r.to_date,
-            isPublished: !!r.is_published,
-            requests: Array(r.accepted_count || 0).fill({ status: 'accepted' }),
-            publishedAt: r.published_at
-        }));
+        const coaches = rows.map(r => {
+            let specialities = [];
+            try { specialities = r.specialities ? (typeof r.specialities === 'string' ? JSON.parse(r.specialities) : r.specialities) : []; } catch(e){}
+            const toISO = v => { if(!v) return null; try { const d = new Date(v); return d.toISOString().split('T')[0]; } catch(e){ return v; } };
+            return {
+                coachId: r.coach_id,
+                coachName: r.coach_name || ((r.first_name||'') + ' ' + (r.last_name||'')).trim(),
+                coachAvatar: r.coach_avatar || r.avatar_url || '👨‍🏫',
+                timezone: r.timezone,
+                specialities,
+                from: toISO(r.from_date),
+                to: toISO(r.to_date),
+                isPublished: true,
+                requests: Array(parseInt(r.accepted_count) || 0).fill({ status: 'accepted' }),
+                publishedAt: r.published_at
+            };
+        });
         res.json({ coaches });
     } catch (err) { console.error(err); res.status(500).json({ message: 'Error' }); }
 });

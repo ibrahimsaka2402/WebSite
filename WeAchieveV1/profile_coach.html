@@ -1060,18 +1060,26 @@ function jumpToAvailDate(){
   }
 }
 
-function unpublishAvail(){
+async function unpublishAvail(){
   if(!confirm('Remove your availability from the community page?'))return;
   const u = getUser();
   const coachKey = u?.id || u?.email || u?.name || 'coach_1';
-  // Clear both keys
+  // Save to history before clearing
   const d=JSON.parse(localStorage.getItem(AVAIL_KEY)||'null');
-  if(d){d.isPublished=false;localStorage.setItem(AVAIL_KEY,JSON.stringify(d));}
+  if(d){
+    const history=JSON.parse(localStorage.getItem(AVAIL_KEY+'_history')||'[]');
+    history.unshift({...d,isPublished:false,unpublishedAt:Date.now()});
+    localStorage.setItem(AVAIL_KEY+'_history',JSON.stringify(history.slice(0,20)));
+    d.isPublished=false;
+    localStorage.setItem(AVAIL_KEY,JSON.stringify(d));
+  }
   const perCoachKey = AVAIL_KEY+'_'+coachKey;
   const pd=JSON.parse(localStorage.getItem(perCoachKey)||'null');
   if(pd){pd.isPublished=false;localStorage.setItem(perCoachKey,JSON.stringify(pd));}
   localStorage.setItem('wa_coaches_updated',Date.now()+'');
-  fetch(API_BASE+'/coach/availability',{method:'DELETE',headers:{'Authorization':'Bearer '+getToken()}}).catch(()=>{});
+  try {
+    await fetch(API_BASE+'/coach/availability',{method:'DELETE',headers:{'Authorization':'Bearer '+getToken()}});
+  } catch(e){}
   showToast('Availability removed from community');
   renderAvailStatus();
 }
@@ -1187,39 +1195,6 @@ function jumpToDate(){
   });
   if(filtered.length){renderHistoryList(filtered);showToast(`Showing ${filtered.length} availability period(s) for that date.`);}
   else{document.getElementById('histList').innerHTML='<div style="font-size:.82rem;color:var(--text-muted);text-align:center;padding:1rem;font-style:italic;">No availability found for that date.</div>';}
-}
-
-// Save to history on unpublish
-const _origUnpublish = unpublishAvail;
-function jumpToAvailDate(){
-  const val=document.getElementById('availDateJump')?.value;
-  if(!val){document.getElementById('availDateResult').textContent='Please select a date.';return;}
-  const target=new Date(val); target.setHours(0,0,0,0);
-  const history=JSON.parse(localStorage.getItem(AVAIL_KEY+'_history')||'[]');
-  const current=JSON.parse(localStorage.getItem(AVAIL_KEY)||'null');
-  const all=current?[current,...history]:[...history];
-  const fmt=dt=>new Date(dt).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
-  const found=all.find(a=>{
-    const from=new Date(a.from); from.setHours(0,0,0,0);
-    const to=new Date(a.to); to.setHours(23,59,59,999);
-    return target>=from&&target<=to;
-  });
-  const res=document.getElementById('availDateResult');
-  if(found){
-    res.innerHTML=`<span style="color:var(--accent-dark);font-weight:600;">✅ ${fmt(found.from)} – ${fmt(found.to)}</span> · ${(found.specialities||[]).join(', ')} · ${found.isPublished?'Published':'Unpublished'}`;
-  } else {
-    res.textContent='No availability found for that date.';
-  }
-}
-
-function unpublishAvail(){
-  const pub=JSON.parse(localStorage.getItem(AVAIL_KEY)||'null');
-  if(pub){
-    const history=JSON.parse(localStorage.getItem(AVAIL_KEY+'_history')||'[]');
-    history.unshift({...pub,isPublished:false,unpublishedAt:Date.now()});
-    localStorage.setItem(AVAIL_KEY+'_history',JSON.stringify(history.slice(0,20)));
-  }
-  _origUnpublish();
 }
 
 // Listen for new requests from community page
