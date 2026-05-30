@@ -1043,16 +1043,20 @@
       }
       const fmt = dt => { try{ return new Date(dt).toLocaleDateString('en-GB',{day:'numeric',month:'short'}); }catch(e){return dt;} };
       const isCoach = userIsCoach();
-      const appliedList = JSON.parse(localStorage.getItem('wa_applied_coaches')||'[]');
+      const appliedList = JSON.parse(localStorage.getItem('wa_applied_coaches')||'[]') || [];
       el.innerHTML = coaches.map((c,idx) => {
         const applied = appliedList.includes(String(c.coachId));
-        const specs = (c.specialities||[]).slice(0,2);
-        const moreSpecs = (c.specialities||[]).length - 2;
-        const avatarHtml = c.coachAvatar && c.coachAvatar.startsWith('data:')
+        let specArr = [];
+        try { specArr = Array.isArray(c.specialities) ? c.specialities : (typeof c.specialities === 'string' ? JSON.parse(c.specialities) : []); } catch(e){}
+        const specs = specArr.slice(0,2);
+        const moreSpecs = specArr.length - 2;
+        const avatarHtml = c.coachAvatar && String(c.coachAvatar).startsWith('data:')
           ? `<img src="${c.coachAvatar}" alt="Coach" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`
           : `<span style="font-size:1.1rem;">${c.coachAvatar||'👨‍🏫'}</span>`;
-        const accepted=(c.requests||[]).filter(r=>r.status==='accepted').length;
-        const spotsLeft=5-accepted;
+        let reqArr = [];
+        try { reqArr = Array.isArray(c.requests) ? c.requests : []; } catch(e){}
+        const accepted = reqArr.filter(r=>r.status==='accepted').length;
+        const spotsLeft = 5 - accepted;
         return `<div class="coach-card-item" onclick="openCoachDetail(${idx})" style="cursor:pointer;">
           <div class="coach-card-top">
             <div class="coach-av">${avatarHtml}</div>
