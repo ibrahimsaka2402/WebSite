@@ -16,6 +16,9 @@ function isLoggedIn()  { return !!getToken(); }
 function renderAvatar(avatarVal, size) {
   size = size || '100%';
   if (!avatarVal) return '👤';
+  
+  avatarVal = String(avatarVal).trim().replace(/^["']|["']$/g, '');
+
   if (avatarVal.startsWith('data:') || avatarVal.startsWith('http')) {
     return `<img src="${avatarVal}" alt="Avatar" style="width:${size};height:${size};object-fit:cover;border-radius:50%;">`;
   }
