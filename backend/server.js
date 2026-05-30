@@ -195,7 +195,8 @@ const pool = mysql.createPool({
         "ALTER TABLE users ADD COLUMN last_streak_date DATE NULL",
         "ALTER TABLE users ADD COLUMN isPremium TINYINT(1) DEFAULT 0",
         "ALTER TABLE users ADD COLUMN badges JSON DEFAULT NULL",
-        "ALTER TABLE users ADD COLUMN avatar_url VARCHAR(500) NULL",
+        "ALTER TABLE users ADD COLUMN avatar_url MEDIUMTEXT NULL",
+        "ALTER TABLE users MODIFY COLUMN avatar_url MEDIUMTEXT NULL",
         "ALTER TABLE users ADD COLUMN note TEXT NULL",
         "ALTER TABLE todos ADD COLUMN todo_date DATE NULL",
         "ALTER TABLE goals ADD COLUMN progress INT DEFAULT 0",
@@ -214,7 +215,7 @@ const pool = mysql.createPool({
             id INT AUTO_INCREMENT PRIMARY KEY,
             coach_id INT NOT NULL,
             coach_name VARCHAR(150),
-            coach_avatar VARCHAR(500),
+            coach_avatar MEDIUMTEXT,
             timezone VARCHAR(100),
             specialities JSON,
             from_date DATE,
@@ -263,7 +264,8 @@ const pool = mysql.createPool({
             FOREIGN KEY (challenge_id) REFERENCES challenges(id) ON DELETE CASCADE,
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         )`,
-        `ALTER TABLE challenge_followers ADD UNIQUE INDEX unique_follow_idx (challenge_id, user_id)`
+        `ALTER TABLE challenge_followers ADD UNIQUE INDEX unique_follow_idx (challenge_id, user_id)`,
+        "ALTER TABLE coach_availability MODIFY COLUMN coach_avatar MEDIUMTEXT"
     ];
     for (const sql of alterations) {
         try { await pool.query(sql); } catch (e) { /* column/table already exists */ }
