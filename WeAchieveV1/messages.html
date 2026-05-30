@@ -865,6 +865,7 @@
     let currentCallType = 'audio';
     let isCaller = false;
     let callPeerId = null;
+    let iceCandidateQueue = [];
 
     const servers = {
       iceServers: [
@@ -896,6 +897,7 @@
       document.getElementById('localVideo').srcObject = null;
       document.getElementById('remoteVideo').srcObject = null;
       callPeerId = null;
+      iceCandidateQueue = [];
     }
 
     async function initLocalStream(type) {
@@ -1009,6 +1011,11 @@
       await peerConnection.setLocalDescription(answer);
       
       if (globalSocket) globalSocket.emit('webrtc_answer', { to: callPeerId, answer: answer });
+      
+      for (const candidate of iceCandidateQueue) {
+        try { await peerConnection.addIceCandidate(candidate); } catch(e) { console.error(e); }
+      }
+      iceCandidateQueue = [];
     };
 
     document.getElementById('btnRejectCall').onclick = () => {
@@ -1040,7 +1047,10 @@
       });
 
       globalSocket.on('webrtc_ice_candidate', async (data) => {
-        if (!peerConnection) return;
+        if (!peerConnection) {
+          iceCandidateQueue.push(data.candidate);
+          return;
+        }
         try { await peerConnection.addIceCandidate(data.candidate); } catch(e) {}
       });
 
