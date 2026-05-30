@@ -1050,9 +1050,7 @@
         try { specArr = Array.isArray(c.specialities) ? c.specialities : (typeof c.specialities === 'string' ? JSON.parse(c.specialities) : []); } catch(e){}
         const specs = specArr.slice(0,2);
         const moreSpecs = specArr.length - 2;
-        const avatarHtml = c.coachAvatar && String(c.coachAvatar).startsWith('data:')
-          ? `<img src="${c.coachAvatar}" alt="Coach" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`
-          : `<span style="font-size:1.1rem;">${c.coachAvatar||'👨‍🏫'}</span>`;
+        const avatarHtml = renderAvatar(c.coachAvatar, '100%');
         let reqArr = [];
         try { reqArr = Array.isArray(c.requests) ? c.requests : []; } catch(e){}
         const accepted = reqArr.filter(r=>r.status==='accepted').length;
@@ -1093,9 +1091,7 @@
       const c=filtered[idx]; if(!c)return;
       currentDetailCoach=c;
       const fmt=dt=>{try{return new Date(dt).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});}catch(e){return dt;}};
-      const avatarHtml=c.coachAvatar&&c.coachAvatar.startsWith('data:')
-        ?`<img src="${c.coachAvatar}" alt="Coach" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`
-        :`<span style="font-size:2rem;">${c.coachAvatar||'👨‍🏫'}</span>`;
+      const avatarHtml = renderAvatar(c.coachAvatar, '100%');
       document.getElementById('cdAvatar').innerHTML=avatarHtml;
       document.getElementById('cdName').textContent=c.coachName||'Coach';
       document.getElementById('cdTz').textContent='🌍 '+c.timezone;
