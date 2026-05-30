@@ -120,7 +120,7 @@ nav.nav .nav-brand svg{fill:#1a1a1a!important;}
     <h1>🎓 Achiever Progresses</h1>
     <div class="subtitle">View boards, add tasks / goals / habits and leave comments for each achiever</div>
   </div>
-  <div class="coach-badge" id="coachBadge">👨‍🏫 <span id="coachInfoName">Jack</span> (Coach)</div>
+  <div class="coach-badge" id="coachBadge"><span id="coachInfoAvatar" style="display:inline-block;width:18px;height:18px;border-radius:50%;overflow:hidden;vertical-align:middle;margin-right:4px;">👨‍🏫</span><span id="coachInfoName">Jack</span> (Coach)</div>
 </div>
 
 <div class="achiever-tabs" id="achieverTabs"></div>
@@ -193,6 +193,17 @@ nav.nav .nav-brand svg{fill:#1a1a1a!important;}
 // ── Coach profile ──
 const coachProfile = JSON.parse(localStorage.getItem('wa_coach_profile')||'null') || {id:10,name:'Jack',avatar:'👨‍🏫',color:'#6366f1'};
 document.getElementById('coachInfoName').textContent = coachProfile.name;
+// Set avatar in badge - render as image if base64, otherwise show emoji
+(function(){
+  const avEl = document.getElementById('coachInfoAvatar');
+  if(!avEl) return;
+  const av = coachProfile.avatar;
+  if(av && (av.startsWith('data:') || av.startsWith('http'))){
+    avEl.innerHTML = `<img src="${av}" alt="Coach" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;">`;
+  } else {
+    avEl.textContent = av || '👨‍🏫';
+  }
+})();
 
 // ── Achievers ──
 let achievers = [];
@@ -270,7 +281,7 @@ function getAchieverOwnHabits(){
 function renderTabs(){
   document.getElementById('achieverTabs').innerHTML = achievers.map(a=>`
     <div class="ach-tab ${a.id===activeAchieverId?'active':''}" onclick="switchTab(${a.id})">
-      <span>${a.avatar}</span>
+      <span style="display:inline-block;width:20px;height:20px;border-radius:50%;overflow:hidden;vertical-align:middle;">${renderAvatar(a.avatar)}</span>
       <span class="tab-online ${a.online?'dot-green':'dot-red'}"></span>
       ${a.name}
     </div>`).join('');
@@ -280,7 +291,7 @@ function renderCommentThread(itemKey){
   const cmts=getCmts(itemKey);
   const threadHtml = cmts.length ? `<div class="comments-thread">${cmts.map(c=>`
     <div class="cmt">
-      <div class="cmt-av">${c.avatar}</div>
+      <div class="cmt-av" style="overflow:hidden;">${renderAvatar(c.avatar)}</div>
       <div><div class="cmt-meta">${c.name} · ${c.time}</div><div class="cmt-text">${c.text}</div></div>
     </div>`).join('')}</div>` : '';
   return threadHtml + `<div class="add-cmt">
@@ -328,7 +339,7 @@ function renderPanel(aid){
           <td>
             <div style="display:flex;align-items:center;gap:.45rem;">
               <input type="checkbox" ${t.done?'checked':''} onchange="toggleItem('daily',${aid},${t.id})" style="accent-color:#6366f1;width:13px;height:13px;">
-              <span class="${t.done?'done-txt':''}">${t.name}<span class="cb">${coachProfile.avatar} ${coachProfile.name}</span></span>
+              <span class="${t.done?'done-txt':''}">${t.name}<span class="cb">${renderAvatar(coachProfile.avatar, '16px')} ${coachProfile.name}</span></span>
             </div>
             ${t.comment?`<div class="item-comment">"${t.comment}"</div>`:''}
             ${renderCommentThread(k)}
@@ -363,7 +374,7 @@ function renderPanel(aid){
         return `<div class="g-row">
           <input type="checkbox" ${g.done?'checked':''} onchange="toggleItem('weekly',${aid},${g.id})" style="accent-color:#6366f1;">
           <div style="flex:1;">
-            <span class="${g.done?'done-txt':''}">${g.name}<span class="cb">${coachProfile.avatar} ${coachProfile.name}</span></span>
+            <span class="${g.done?'done-txt':''}">${g.name}<span class="cb">${renderAvatar(coachProfile.avatar, '16px')} ${coachProfile.name}</span></span>
             ${g.comment?`<div class="item-comment">"${g.comment}"</div>`:''}
             ${renderCommentThread(k)}
           </div>
@@ -379,7 +390,7 @@ function renderPanel(aid){
         return `<div class="g-row">
           <input type="checkbox" ${g.done?'checked':''} onchange="toggleItem('monthly',${aid},${g.id})" style="accent-color:#6366f1;">
           <div style="flex:1;">
-            <span class="${g.done?'done-txt':''}">${g.name}<span class="cb">${coachProfile.avatar} ${coachProfile.name}</span></span>
+            <span class="${g.done?'done-txt':''}">${g.name}<span class="cb">${renderAvatar(coachProfile.avatar, '16px')} ${coachProfile.name}</span></span>
             ${g.comment?`<div class="item-comment">"${g.comment}"</div>`:''}
             ${renderCommentThread(k)}
           </div>
@@ -414,7 +425,7 @@ function renderPanel(aid){
           <input type="checkbox" disabled style="cursor:not-allowed;">
           <div style="flex:1;">
             <span class="h-name">${h.name}
-              <span class="cb">${coachProfile.avatar} ${coachProfile.name}</span>
+              <span class="cb">${renderAvatar(coachProfile.avatar, '16px')} ${coachProfile.name}</span>
               ${h.target?`<span style="font-size:.72rem;background:#ede9fe;padding:.1rem .4rem;border-radius:99px;color:#5b21b6;">0/${h.target}${h.unit?' '+h.unit:''}</span>`:''}
             </span>
             ${h.comment?`<div class="item-comment">"${h.comment}"</div>`:''}
@@ -453,7 +464,7 @@ function renderPanel(aid){
           <thead><tr><th>Task</th><th>Time</th><th>Priority</th></tr></thead>
           <tbody>${ownTodosHtml}</tbody>
         </table>
-        <div class="section-sublabel coach-lbl"><span class="cb" style="font-size:.7rem;">${coachProfile.avatar} ${coachProfile.name}</span> Tasks you added</div>
+        <div class="section-sublabel coach-lbl"><span class="cb" style="font-size:.7rem;">${renderAvatar(coachProfile.avatar, '16px')} ${coachProfile.name}</span> Tasks you added</div>
         <table class="item-table">
           <thead><tr><th>Task</th><th>Time</th><th>Priority</th><th></th></tr></thead>
           <tbody>${coachDailyHtml}</tbody>
@@ -465,9 +476,9 @@ function renderPanel(aid){
         <div class="sec-title">🎯 Goals</div>
         <div class="section-sublabel">Achiever's monthly goals</div>
         ${ownGoalsHtml}
-        <div class="section-sublabel coach-lbl" style="margin-top:.75rem;"><span class="cb" style="font-size:.7rem;">${coachProfile.avatar} ${coachProfile.name}</span> Weekly goals you added</div>
+        <div class="section-sublabel coach-lbl" style="margin-top:.75rem;"><span class="cb" style="font-size:.7rem;">${renderAvatar(coachProfile.avatar, '16px')} ${coachProfile.name}</span> Weekly goals you added</div>
         ${coachWeeklyHtml}
-        <div class="section-sublabel coach-lbl" style="margin-top:.6rem;"><span class="cb" style="font-size:.7rem;">${coachProfile.avatar} ${coachProfile.name}</span> Monthly goals you added</div>
+        <div class="section-sublabel coach-lbl" style="margin-top:.6rem;"><span class="cb" style="font-size:.7rem;">${renderAvatar(coachProfile.avatar, '16px')} ${coachProfile.name}</span> Monthly goals you added</div>
         ${coachMonthlyHtml}
       </div>
 
@@ -476,7 +487,7 @@ function renderPanel(aid){
         <div class="sec-title">🔄 Habits</div>
         <div class="section-sublabel">Achiever's habits</div>
         ${ownHabitsHtml}
-        <div class="section-sublabel coach-lbl" style="margin-top:.75rem;"><span class="cb" style="font-size:.7rem;">${coachProfile.avatar} ${coachProfile.name}</span> Habits you added</div>
+        <div class="section-sublabel coach-lbl" style="margin-top:.75rem;"><span class="cb" style="font-size:.7rem;">${renderAvatar(coachProfile.avatar, '16px')} ${coachProfile.name}</span> Habits you added</div>
         ${coachHabitsHtml}
       </div>
     </div>
