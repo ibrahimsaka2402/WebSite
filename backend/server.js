@@ -1712,7 +1712,7 @@ app.get('/api/coach/availability', authMiddleware, async (req, res) => {
             coachName: r.coach_name || r.first_name + ' ' + r.last_name,
             coachAvatar: r.coach_avatar || r.avatar_url || '👨‍🏫',
             timezone: r.timezone,
-            specialities: r.specialities ? JSON.parse(r.specialities) : [],
+            specialities: r.specialities ? (typeof r.specialities === 'string' ? JSON.parse(r.specialities) : r.specialities) : [],
             from: r.from_date,
             to: r.to_date,
             isPublished: !!r.is_published,
