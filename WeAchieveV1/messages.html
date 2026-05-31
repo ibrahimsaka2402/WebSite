@@ -1044,14 +1044,18 @@
       globalSocket.on('webrtc_answer', async (data) => {
         if (!peerConnection) return;
         await peerConnection.setRemoteDescription(data.answer);
+        for (const candidate of iceCandidateQueue) {
+          try { await peerConnection.addIceCandidate(candidate); } catch(e) { console.error(e); }
+        }
+        iceCandidateQueue = [];
       });
 
       globalSocket.on('webrtc_ice_candidate', async (data) => {
-        if (!peerConnection) {
+        if (!peerConnection || !peerConnection.remoteDescription) {
           iceCandidateQueue.push(data.candidate);
           return;
         }
-        try { await peerConnection.addIceCandidate(data.candidate); } catch(e) {}
+        try { await peerConnection.addIceCandidate(data.candidate); } catch(e) { console.error(e); }
       });
 
       globalSocket.on('webrtc_call_rejected', () => {
