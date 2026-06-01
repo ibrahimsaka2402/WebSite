@@ -2694,9 +2694,15 @@
 
       // 1. To-Do Reminders
       todos.forEach(t => {
+        if (!t.time) return; // Only check if a time is set
         const uniqueId = `todo_${t.id}_${todayDateStr}_${t.time}`;
-        if (!t.done && t.time === nowStr && !notifiedItemsToday.includes(uniqueId)) {
-          sendBrowserNotification("Task Reminder 📋", `Time for: ${t.name}`);
+        if (!t.done && nowStr >= t.time && !notifiedItemsToday.includes(uniqueId)) {
+          // Determine if it's exactly time or overdue
+          const isOverdue = nowStr > t.time;
+          const title = isOverdue ? "Task Overdue ⏰" : "Task Reminder 📋";
+          const msg = isOverdue ? `You missed the time for: ${t.name}` : `Time for: ${t.name}`;
+          
+          sendBrowserNotification(title, msg);
           notifiedItemsToday.push(uniqueId);
           localStorage.setItem('wa_notified_list', JSON.stringify(notifiedItemsToday));
         }
@@ -2708,10 +2714,14 @@
         if (times.length > 0) {
           const completedSlots = getCompletedSlotsToday(h.id);
           times.forEach(t => {
+            if (!t) return;
             const uniqueId = `habit_${h.id}_${todayDateStr}_${t}`;
-            // Compare hours and minutes strictly to trigger exactly when the time hits
-            if (!completedSlots.includes(t) && t === nowStr && !notifiedItemsToday.includes(uniqueId)) {
-              sendBrowserNotification("Habit Reminder 🔄", `Time to: ${h.name} (${t})`);
+            if (!completedSlots.includes(t) && nowStr >= t && !notifiedItemsToday.includes(uniqueId)) {
+              const isOverdue = nowStr > t;
+              const title = isOverdue ? "Habit Overdue ⏰" : "Habit Reminder 🔄";
+              const msg = isOverdue ? `You missed the time for: ${h.name} (${t})` : `Time to: ${h.name} (${t})`;
+              
+              sendBrowserNotification(title, msg);
               notifiedItemsToday.push(uniqueId);
               localStorage.setItem('wa_notified_list', JSON.stringify(notifiedItemsToday));
             }
