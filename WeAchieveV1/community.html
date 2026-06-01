@@ -730,13 +730,22 @@
 
     async function loadRanks() {
       try {
-        // Use /api/users to get ALL system users for proper global ranking
         const res = await fetch(API_BASE + '/users', { headers: { 'Authorization': 'Bearer ' + getToken() } });
         if (res.ok) {
           const d = await res.json();
+          let usersList = d.users || [];
+          const me = getUser();
+          
+          // Ensure 'me' is in the users list if achiever
+          if (me && me.role !== 'coach') {
+            const isMeInList = usersList.some(u => String(u.id) === String(me.id));
+            if (!isMeInList) {
+              usersList.push({ ...me, pts: me.points || 0 });
+            }
+          }
+
           // Sort all users by points desc
-          // Coaches are excluded from the ranks — only achievers are listed
-          const allUsers = (d.users || []).filter(u => u.role !== 'coach').sort((a, b) => {
+          const allUsers = usersList.filter(u => u.role !== 'coach').sort((a, b) => {
             const ptsDiff = (b.pts || 0) - (a.pts || 0);
             if (ptsDiff !== 0) return ptsDiff;
             const streakDiff = (b.streak || 0) - (a.streak || 0);
@@ -745,8 +754,6 @@
           });
           
           const top25 = allUsers.slice(0, 25);
-          // Tag current user as (You)
-          const me = getUser();
           let myRankIndex = -1;
           
           if (me) {
@@ -774,7 +781,6 @@
           renderRanks();
         }
       } catch (e) {
-        // Fallback: show only self if API fails
         const me = getUser();
         if (me) {
           rankedFriends = [{ ...me, displayName: (me.firstName+' '+me.lastName)+' (You)', isMe: true, pts: me.points||0, displayRank: 1 }];
